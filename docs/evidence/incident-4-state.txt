@@ -1,0 +1,199 @@
+# Incident 4: the app cannot reach PostgreSQL (NetworkPolicy). Times in UTC.
+
+## Before
+$ new connection from an app Pod to postgres:5432
+DNS: postgres is 10.42.0.87
+new connection to port 5432: works
+
+## Rule removed, 2027-01-01T20:02:38Z: the app still works, because open connections are kept
+$ new connection from an app Pod to postgres:5432
+DNS: postgres is 10.42.0.87
+new connection to port 5432: FAILED, ConnectionRefusedError [Errno 111] Connection refused
+
+$ curl -s -w ' HTTP %{http_code}' localhost:30080/readyz
+{"status": "ready", "timestamp": "2027-01-01T20:02:39.569443+00:00"} HTTP 200
+$ curl -s -w ' HTTP %{http_code}' localhost:30080/api/tasks
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}]} HTTP 200
+200 200 200 200 200 (5 more requests, 20 s later)
+
+## 2027-01-01T20:02:59Z: the app's open connections are closed (the app renews them about every hour anyway)
+$ kubectl -n task-board exec postgres-0 -c postgres -- psql -U postgres taskboard -Atc "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname='taskboard' and usename<>'postgres'"
+3
+
+## During the outage, 2027-01-01T20:03:35Z
+$ kubectl -n task-board get pods,statefulset,deployment -o wide
+NAME                             READY   STATUS    RESTARTS   AGE     IP            NODE              NOMINATED NODE   READINESS GATES
+pod/postgres-0                   1/1     Running   0          147m    10.42.0.87    ip-172-31-44-88   <none>           <none>
+pod/task-board-b68776864-9xmcg   0/1     Running   0          6m53s   10.42.0.117   ip-172-31-44-88   <none>           <none>
+pod/task-board-b68776864-fzmr5   0/1     Running   0          6m46s   10.42.0.118   ip-172-31-44-88   <none>           <none>
+pod/task-board-b68776864-l89fv   0/1     Running   0          7m4s    10.42.0.116   ip-172-31-44-88   <none>           <none>
+
+NAME                        READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/postgres   1/1     9h    postgres     postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                           SELECTOR
+deployment.apps/task-board   0/3     3            0           10h   task-board   ghcr.io/saathvikksq/devops-task-board:0ba40fba4f7ad3cfd3998f049437d3d69411cee8   app.kubernetes.io/name=task-board
+
+$ curl -si -m 8 localhost:30080/api/tasks
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Fri, 01 Jan 2027 20:03:35 GMT
+Content-Length: 20
+
+no available server
+
+$ kubectl -n task-board get events --sort-by=.lastTimestamp | tail -5 | cut -c1-200
+6m21s       Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/task-board   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get c
+6m21s       Warning   FailedGetResourceMetric        horizontalpodautoscaler/task-board   failed to get cpu usage: did not receive metrics for targeted pods (pods might be unready)
+3s          Warning   Unhealthy                      pod/task-board-b68776864-9xmcg       Readiness probe failed: HTTP probe failed with statuscode: 503
+1s          Warning   Unhealthy                      pod/task-board-b68776864-fzmr5       Readiness probe failed: HTTP probe failed with statuscode: 503
+0s          Warning   Unhealthy                      pod/task-board-b68776864-l89fv       Readiness probe failed: HTTP probe failed with statuscode: 503
+
+$ kubectl -n task-board logs deploy/task-board -c task-board --tail=3
+Found 3 pods, using pod/task-board-b68776864-l89fv
+{"timestamp": "2027-01-01T20:03:34.047+00:00", "level": "WARNING", "event": "log", "message": "reconnection attempt in pool 'pool-1' failed after 5 sec"}
+{"timestamp": "2027-01-01T20:03:36.046+00:00", "level": "ERROR", "event": "database_unavailable", "message": "couldn't get a connection after 2.00 sec", "route": "/readyz"}
+{"timestamp": "2027-01-01T20:03:36.046+00:00", "level": "ERROR", "event": "http_request", "message": "GET /readyz 503", "method": "GET", "route": "/readyz", "status": 503, "duration_ms": 2000.7, "client": "10.42.0.1"}
+
+$ kubectl -n task-board exec postgres-0 -c postgres -- pg_isready -h 127.0.0.1
+127.0.0.1:5432 - accepting connections
+
+$ kubectl -n task-board logs postgres-0 -c postgres --tail=3
+2027-01-01 20:02:59.777 UTC [20105] FATAL:  terminating connection due to administrator command
+2027-01-01 20:02:59.778 UTC [20089] FATAL:  terminating connection due to administrator command
+2027-01-01 20:02:59.778 UTC [20073] FATAL:  terminating connection due to administrator command
+
+$ new connection from an app Pod to postgres:5432
+DNS: postgres is 10.42.0.87
+new connection to port 5432: FAILED, ConnectionRefusedError [Errno 111] Connection refused
+
+$ kubectl -n task-board get networkpolicy
+NAME                       POD-SELECTOR                        AGE
+allow-app-to-database      app.kubernetes.io/name=task-board   9h
+allow-database-from-app    app.kubernetes.io/name=postgres     9h
+allow-ingress-controller   app.kubernetes.io/name=task-board   10h
+allow-prometheus           app.kubernetes.io/name=task-board   8h
+default-deny               <none>                              10h
+
+$ kubectl -n task-board describe networkpolicy allow-app-to-database
+Name:         allow-app-to-database
+Namespace:    task-board
+Created on:   2027-01-01 10:45:32 +0000 UTC
+Labels:       app.kubernetes.io/managed-by=argocd
+              app.kubernetes.io/part-of=devops-task-board
+Annotations:  argocd.argoproj.io/tracking-id: task-board:networking.k8s.io/NetworkPolicy:task-board/allow-app-to-database
+Spec:
+  PodSelector:     app.kubernetes.io/name=task-board
+  Not affecting ingress traffic
+  Allowing egress traffic:
+    To Port: 53/UDP
+    To Port: 53/TCP
+    To:
+      NamespaceSelector: kubernetes.io/metadata.name=kube-system
+      PodSelector: k8s-app=kube-dns
+  Policy Types: Egress
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Progressing
+
+$ git log -1 -p --format='%h %an %aI %s' 4afcf6fc2af59d6877512fc034100b5549eebd52
+4afcf6f SaathvikKSQ 2027-01-01T20:02:24+00:00 Incident 4 test: remove the app-to-database network rule
+
+diff --git a/task-board/network-policy.yaml b/task-board/network-policy.yaml
+index 21e9d7f..3190c93 100644
+--- a/task-board/network-policy.yaml
++++ b/task-board/network-policy.yaml
+@@ -41,13 +41,6 @@ spec:
+       app.kubernetes.io/name: task-board
+   policyTypes: [Egress]
+   egress:
+-    - to:
+-        - podSelector:
+-            matchLabels:
+-              app.kubernetes.io/name: postgres
+-      ports:
+-        - protocol: TCP
+-          port: 5432
+     - to:
+         - namespaceSelector:
+             matchLabels:
+
+## After the fix, 2027-01-01T20:07:34Z
+$ new connection from an app Pod to postgres:5432
+DNS: postgres is 10.42.0.87
+new connection to port 5432: works
+
+$ kubectl -n task-board get pods
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          151m
+task-board-74dbbb9c84-c54m8   1/1     Running   0          48s
+task-board-74dbbb9c84-c9bjf   1/1     Running   0          41s
+task-board-74dbbb9c84-n2ttk   1/1     Running   0          57s
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
+
+$ curl -s -w ' HTTP %{http_code}' localhost:30080/readyz
+{"status": "ready", "timestamp": "2027-01-01T20:07:35.321898+00:00"} HTTP 200
+Task list before and after: identical
+
+## Recorded changes (checked every 3 s or so)
+20:02:31Z  argocd: Synced/Healthy b24a52f6953e7b30dcbcfab23efb356fb4c3a233 -> Synced/Healthy 4afcf6fc2af59d6877512fc034100b5549eebd52
+20:03:04Z  GET /readyz: 200 -> 503
+20:03:13Z  app pods ready: 3 -> 0
+20:03:13Z  argocd: Synced/Healthy 4afcf6fc2af59d6877512fc034100b5549eebd52 -> Synced/Progressing 4afcf6fc2af59d6877512fc034100b5549eebd52
+20:03:13Z  pod task-board-b68776864-9xmcg: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+20:03:13Z  pod task-board-b68776864-fzmr5: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+20:03:13Z  pod task-board-b68776864-l89fv: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+20:03:13Z  GET /healthcheck: 200 -> 503
+20:03:23Z  alert Database unavailable: inactive -> pending
+20:03:51Z  alert Application unavailable: inactive -> pending
+20:04:21Z  alert Database unavailable: pending -> firing
+20:04:52Z  alert Application unavailable: pending -> firing
+20:04:56Z  argocd: Synced/Progressing 4afcf6fc2af59d6877512fc034100b5549eebd52 -> OutOfSync/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f5
+20:05:00Z  app pods ready: 0 -> 3
+20:05:00Z  argocd: OutOfSync/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f5 -> Synced/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f559
+20:05:00Z  pod task-board-b68776864-9xmcg: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:00Z  pod task-board-b68776864-fzmr5: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:00Z  pod task-board-b68776864-l89fv: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:00Z  GET /healthcheck: 503 -> 200
+20:05:00Z  GET /readyz: 503 -> 200
+20:05:03Z  pod task-board-79679b8c9b-9tlz7: 0/1 PodInitializing restarts=0 -> 0/1 Running restarts=0
+20:05:10Z  pod task-board-79679b8c9b-9tlz7: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:10Z  pod task-board-b68776864-fzmr5: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:05:13Z  pod task-board-b68776864-fzmr5: 1/1 Terminating restarts=0 -> deleted
+20:05:17Z  pod task-board-79679b8c9b-2wrpt: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:17Z  pod task-board-b68776864-9xmcg: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:05:20Z  pod task-board-79679b8c9b-tz6tf: 0/1 Init:0/1 restarts=0 -> 0/1 Running restarts=0
+20:05:20Z  pod task-board-b68776864-9xmcg: 1/1 Terminating restarts=0 -> deleted
+20:05:20Z  alert Application unavailable: firing -> inactive
+20:05:24Z  argocd: Synced/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f559 -> Synced/Healthy 92b726edfaa1ab972f5c76d8594cdc7c1a84f559
+20:05:24Z  pod task-board-79679b8c9b-tz6tf: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:05:24Z  pod task-board-b68776864-l89fv: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:05:28Z  pod task-board-b68776864-l89fv: 1/1 Terminating restarts=0 -> 0/1 Completed restarts=0
+20:05:31Z  argocd: Synced/Healthy 92b726edfaa1ab972f5c76d8594cdc7c1a84f559 -> Synced/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f559
+20:05:31Z  pod task-board-b68776864-l89fv: 0/1 Completed restarts=0 -> deleted
+20:05:31Z  alert Rollout stuck: inactive -> pending
+20:05:48Z  argocd: Synced/Progressing 92b726edfaa1ab972f5c76d8594cdc7c1a84f559 -> Synced/Healthy 92b726edfaa1ab972f5c76d8594cdc7c1a84f559
+20:05:58Z  alert Rollout stuck: pending -> inactive
+20:06:39Z  argocd: Synced/Healthy 92b726edfaa1ab972f5c76d8594cdc7c1a84f559 -> Synced/Progressing f4b6fc97a810d1133843ee3e4309beaa6825bab4
+20:06:43Z  pod task-board-74dbbb9c84-n2ttk: 0/1 Init:0/1 restarts=0 -> 0/1 PodInitializing restarts=0
+20:06:46Z  pod task-board-74dbbb9c84-n2ttk: 0/1 PodInitializing restarts=0 -> 0/1 Running restarts=0
+20:06:50Z  pod task-board-74dbbb9c84-n2ttk: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:06:50Z  pod task-board-79679b8c9b-2wrpt: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:06:53Z  pod task-board-79679b8c9b-2wrpt: 1/1 Terminating restarts=0 -> 0/1 Completed restarts=0
+20:06:53Z  alert Database unavailable: firing -> inactive
+20:06:57Z  pod task-board-74dbbb9c84-c54m8: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:06:57Z  pod task-board-79679b8c9b-tz6tf: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:06:57Z  pod task-board-79679b8c9b-2wrpt: 0/1 Completed restarts=0 -> deleted
+20:07:02Z  pod task-board-79679b8c9b-tz6tf: 1/1 Terminating restarts=0 -> deleted
+20:07:05Z  argocd: Synced/Progressing f4b6fc97a810d1133843ee3e4309beaa6825bab4 -> Synced/Healthy f4b6fc97a810d1133843ee3e4309beaa6825bab4
+20:07:05Z  pod task-board-74dbbb9c84-c9bjf: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+20:07:05Z  pod task-board-79679b8c9b-9tlz7: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+20:07:09Z  pod task-board-79679b8c9b-9tlz7: 1/1 Terminating restarts=0 -> 0/1 Completed restarts=0
+20:07:13Z  pod task-board-79679b8c9b-9tlz7: 0/1 Completed restarts=0 -> deleted
+20:07:19Z  argocd: Synced/Healthy f4b6fc97a810d1133843ee3e4309beaa6825bab4 -> Synced/Progressing f4b6fc97a810d1133843ee3e4309beaa6825bab4
+20:07:33Z  argocd: Synced/Progressing f4b6fc97a810d1133843ee3e4309beaa6825bab4 -> Synced/Healthy f4b6fc97a810d1133843ee3e4309beaa6825bab4

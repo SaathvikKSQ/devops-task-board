@@ -59,8 +59,9 @@ failing. They also survived deleting the database Pod
 | Rollout stuck | [image](evidence/block7-inc3-firing.png) | [output](evidence/block7-inc3-webhook.txt) | [image](evidence/block7-inc3-resolved.png) |
 
 **9. Incidents.** [Database down](incidents/incident-1-database-down.md),
-[CrashLoopBackOff](incidents/incident-2-crashloopbackoff.md) and
-[failing readiness probe](incidents/incident-3-readiness-probe.md).
+[CrashLoopBackOff](incidents/incident-2-crashloopbackoff.md),
+[failing readiness probe](incidents/incident-3-readiness-probe.md) and
+[blocked network](incidents/incident-4-network-policy.md).
 
 **10. Reproducible.** The documented steps were run on an empty throwaway cluster. About six
 minutes later the app, database, metrics and logs all worked
@@ -84,7 +85,7 @@ Limit: scripts 1 and 2 (K3s and Helm) were not part of this test. They built the
 | 2.1 | Recorded proof that Argo CD undoes a manual replica change. It is switched on. The autoscaler now controls the replica count, so test it with another field |
 | 2.3 | Recorded proof of denied RBAC access and of the ResourceQuota limit. Blocked database traffic is [recorded](evidence/phase-3/postgresql-live/validation.txt) |
 | 4.5 | "High API error rate" has never been triggered on purpose. Three alerts are required, so this is extra |
-| 6 | Two of the five incidents: NetworkPolicy failure and high latency |
+| 6 | One of the five incidents: high latency |
 
 **Evidence files that do not prove what their name says**
 

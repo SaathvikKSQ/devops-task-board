@@ -1,0 +1,6 @@
+# Firing, captured 2027-01-01T20:04:47Z
+{"status": "firing", "alert": "Database unavailable", "severity": "critical", "summary": "The app cannot reach PostgreSQL", "startsAt": "2027-01-01T20:04:20Z", "endsAt": "0001-01-01T00:00:00Z"}
+
+# Resolved, captured 2027-01-01T20:07:34Z
+{"status": "resolved", "alert": "Application unavailable", "severity": "critical", "summary": "No task board Pod is ready", "startsAt": "2027-01-01T20:04:50Z", "endsAt": "2027-01-01T20:05:20Z"}
+{"status": "resolved", "alert": "Database unavailable", "severity": "critical", "summary": "The app cannot reach PostgreSQL", "startsAt": "2027-01-01T20:04:20Z", "endsAt": "2027-01-01T20:06:50Z"}

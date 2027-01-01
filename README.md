@@ -144,7 +144,7 @@ Start with `kubectl -n argocd get application task-board` and `kubectl -n task-b
 | Argo CD says `ServiceMonitor` was not found, and there are no Pods | Monitoring is not installed | Run `5-install-monitoring.sh`, then `3-install-argocd.sh`. If it stays `OutOfSync`, press **Sync** in Argo CD |
 | `postgres-0` shows `CreateContainerConfigError` | The database Secret is missing | Run `4-create-db-secret.sh` |
 | App Pods stay in `Init` | They are waiting for PostgreSQL | `kubectl -n task-board describe pod postgres-0` |
-| App Pods run but are not ready | The database is unreachable | See [incident 1](docs/incidents/incident-1-database-down.md) |
+| App Pods run but are not ready | The database is down, or a network rule blocks it | See [incident 1](docs/incidents/incident-1-database-down.md) and [incident 4](docs/incidents/incident-4-network-policy.md) |
 | `CrashLoopBackOff` | The app stops at startup | `kubectl -n task-board logs POD --previous`. See [incident 2](docs/incidents/incident-2-crashloopbackoff.md) |
 | A new version never becomes ready | Bad release. The old Pods keep serving | Revert the commit on `gitops`. See [incident 3](docs/incidents/incident-3-readiness-probe.md) |
 | `ImagePullBackOff` | The image tag does not exist, or the GHCR package is private | Compare `newTag` on `gitops` with the tags in GHCR |
