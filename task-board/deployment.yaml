@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/component: web
   annotations:
     kubernetes.io/description: >-
-      Task board web UI and REST API. Tasks are kept in each Pod's memory.
+      Task board web UI and REST API. Tasks are stored in PostgreSQL.
 spec:
   replicas: 3
   revisionHistoryLimit: 3
@@ -36,6 +36,35 @@ spec:
         runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # Start the app only once the database accepts connections.
+        - name: wait-for-database
+          image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -t 2; do sleep 1; done
+          env:
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef: {name: task-board-config, key: DB_HOST}
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef: {name: task-board-config, key: DB_PORT}
+            # Required: user 10001 has no name in this image, and without a name
+            # pg_isready gives up before trying to connect.
+            - name: PGUSER
+              valueFrom:
+                configMapKeyRef: {name: task-board-config, key: DB_USER}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 250m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
       containers:
         - name: task-board
           image: task-board # replaced by kustomization.yaml
@@ -45,6 +74,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: task-board-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: task-board-db, key: app-password}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 250m, memory: 128Mi}
@@ -59,9 +92,10 @@ spec:
             periodSeconds: 1
             failureThreshold: 30
           readinessProbe:
+            # Fails when the database cannot be reached.
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5
-            timeoutSeconds: 2
+            timeoutSeconds: 3
             failureThreshold: 2
           livenessProbe:
             httpGet: {path: /healthcheck, port: http}

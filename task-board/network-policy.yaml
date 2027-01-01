@@ -7,8 +7,8 @@ spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
 ---
-# ...then let only the Ingress controller reach the app. The app itself needs no
-# outgoing traffic. Kubelet health probes come from the node and still work.
+# ...then let only the Ingress controller reach the app. Kubelet health probes come
+# from the node and still work.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -29,3 +29,53 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+# The app may reach only the database and the cluster DNS, which it needs to find it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-database
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: task-board
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# Only the app may reach the database. The database may not start any connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-database-from-app
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: task-board
+      ports:
+        - protocol: TCP
+          port: 5432

@@ -1,5 +1,5 @@
 # Upper limit for the whole namespace. Leaves room for 3 app replicas, one extra
-# Pod during rolling updates, and a small database later.
+# Pod during rolling updates, and the database.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -11,6 +11,8 @@ spec:
     requests.memory: 1Gi
     limits.cpu: "3"
     limits.memory: 2Gi
+    persistentvolumeclaims: "2"
+    requests.storage: 2Gi
 ---
 # Defaults and bounds for each container.
 apiVersion: v1
