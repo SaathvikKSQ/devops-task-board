@@ -4,6 +4,8 @@ A small Python task board, and everything needed to deliver and run it: CI check
 deployment, a shared database, monitoring, logs, alerts and incident reports. It all runs
 on one server with 2 vCPU and 8 GB RAM. The task is in [`docs/ASSESSMENT.md`](docs/ASSESSMENT.md).
 
+**Final report with screenshots:** [`docs/final-report.md`](docs/final-report.md)
+
 **What is proven and what is missing:** [`docs/acceptance.md`](docs/acceptance.md)
 
 ## Architecture

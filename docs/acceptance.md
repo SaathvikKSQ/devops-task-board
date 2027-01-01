@@ -83,7 +83,7 @@ Limit: scripts 1 and 2 (K3s and Helm) were not part of this test. They built the
 | Task | Missing |
 |---|---|
 | 2.1 | Recorded proof that Argo CD undoes a manual replica change. It is switched on. The autoscaler now controls the replica count, so test it with another field |
-| 2.3 | Recorded proof of denied RBAC access and of the ResourceQuota limit. Blocked database traffic is [recorded](evidence/phase-3/postgresql-live/validation.txt) |
+| 4.2 | A dashboard picture of scaling from 1 to 3 copies. The numbers are [recorded](evidence/phase-5/comparison.md) |
 | 4.5 | "High API error rate" has never been triggered on purpose. Three alerts are required, so this is extra |
 | 6 | One of the five incidents: high latency |
 

@@ -1,0 +1,55 @@
+# Access and resource limits, checked on the live cluster. 2027-01-01T20:11:32Z
+# Nothing was created: every create uses --dry-run=server.
+
+## A viewer may look, but not change anything or read Secrets
+$ kubectl auth can-i list pods -n task-board --as test-user --as-group task-board-viewers
+yes
+
+$ kubectl get pods -n task-board --as test-user --as-group task-board-viewers
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          155m
+task-board-74dbbb9c84-c54m8   1/1     Running   0          4m46s
+task-board-74dbbb9c84-c9bjf   1/1     Running   0          4m39s
+task-board-74dbbb9c84-n2ttk   1/1     Running   0          4m55s
+
+$ kubectl auth can-i delete pods -n task-board --as test-user --as-group task-board-viewers
+no
+
+$ kubectl get secrets -n task-board --as test-user --as-group task-board-viewers
+Error from server (Forbidden): secrets is forbidden: User "test-user" cannot list resource "secrets" in API group "" in the namespace "task-board"
+
+$ kubectl auth can-i list pods -n monitoring --as test-user --as-group task-board-viewers
+no
+
+## The app's own identity has no access
+$ kubectl auth can-i list pods -n task-board --as system:serviceaccount:task-board:task-board
+no
+
+## The quota
+$ kubectl -n task-board describe resourcequota
+Name:                   task-board
+Namespace:              task-board
+Resource                Used   Hard
+--------                ----   ----
+limits.cpu              1250m  3
+limits.memory           768Mi  2Gi
+persistentvolumeclaims  1      2
+pods                    4      10
+requests.cpu            250m   1
+requests.memory         320Mi  1Gi
+requests.storage        1Gi    2Gi
+
+## A Pod set that goes over the quota is refused
+$ kubectl create --dry-run=server -f -   (8 containers, 250m CPU each)
+Error from server (Forbidden): error when creating "STDIN": pods "over-quota" is forbidden: exceeded quota: task-board, requested: limits.cpu=2,requests.cpu=2, 
+used: limits.cpu=1250m,requests.cpu=250m, limited: limits.cpu=3,requests.cpu=1
+
+## A Pod that runs as root is refused
+$ kubectl create --dry-run=server -f -   (runAsUser 0, privileged)
+Error from server (Forbidden): error when creating "STDIN": pods "root-pod" is forbidden: violates PodSecurity "restricted:v1.37": privileged (container "c1" mu
+st not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "c1" must set securityContext.allowPrivilegeEscalation=false), runAsNo
+nRoot != true (pod or container "c1" must set securityContext.runAsNonRoot=true), runAsUser=0 (pod must not set runAsUser=0)
+
+## The running app is not root
+$ kubectl -n task-board exec deploy/task-board -c task-board -- id
+uid=10001 gid=10001 groups=10001
