@@ -68,4 +68,12 @@ docker start "$db" >/dev/null
 wait_for /readyz 200
 curl -fsS "$BASE_URL/api/tasks" | grep -q "Survives a restart"
 [ "$(docker inspect -f '{{.RestartCount}} {{.State.Running}}' "$app")" = "0 true" ]
+echo "== Every log line is JSON, including startup and shutdown"
+docker stop "$app" >/dev/null
+docker logs "$app" 2>&1 | python3 -c '
+import json, sys
+events = {json.loads(line)["event"] for line in sys.stdin}
+print("events:", ", ".join(sorted(events)))
+missing = {"startup", "shutdown", "http_request", "task_create", "database_unavailable"} - events
+sys.exit(f"missing: {missing}" if missing else 0)'
 echo "ALL CONTAINER TESTS PASSED"

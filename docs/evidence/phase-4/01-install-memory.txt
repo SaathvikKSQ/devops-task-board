@@ -1,0 +1,26 @@
+namespace/monitoring created
+secret/grafana-admin created
+MEMORY before alert-receiver: 4766 MB available of 7776 MB
+configmap/alert-receiver created
+configmap/grafana-alerts created
+configmap/grafana-dashboards created
+service/alert-receiver created
+deployment.apps/alert-receiver created
+Waiting for deployment "alert-receiver" rollout to finish: 0 of 1 updated replicas are available...
+deployment "alert-receiver" successfully rolled out
+MEMORY after alert-receiver: 4758 MB available of 7776 MB
+MEMORY before monitoring: 4757 MB available of 7776 MB
+MEMORY after monitoring: 3564 MB available of 7776 MB
+MEMORY before loki: 3564 MB available of 7776 MB
+MEMORY after loki: 3868 MB available of 7776 MB
+MEMORY before alloy: 3868 MB available of 7776 MB
+MEMORY after alloy: 3834 MB available of 7776 MB
+NAME                                                   READY   STATUS    RESTARTS   AGE
+alert-receiver-56c99c9bbb-62jps                        1/1     Running   0          3m21s
+alloy-7b4867dd45-l68r5                                 1/1     Running   0          50s
+loki-0                                                 1/1     Running   0          2m2s
+monitoring-grafana-7f5d79b964-dth56                    1/1     Running   0          3m7s
+monitoring-kube-prometheus-operator-69d7f49788-k8pnl   1/1     Running   0          3m7s
+monitoring-kube-state-metrics-69b8d67f6-mrmwp          1/1     Running   0          3m7s
+monitoring-prometheus-node-exporter-l7kkx              1/1     Running   0          3m7s
+prometheus-monitoring-kube-prometheus-prometheus-0     2/2     Running   0          2m59s

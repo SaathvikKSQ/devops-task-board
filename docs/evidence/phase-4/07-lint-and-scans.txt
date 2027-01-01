@@ -1,0 +1,8 @@
+$ ruff check .
+All checks passed!
+exit code: 0
+$ bandit -q -r devops-task-board
+exit code: 0
+$ pip-audit --require-hashes --disable-pip -r requirements.txt -r requirements-dev.txt
+No known vulnerabilities found
+exit code: 0

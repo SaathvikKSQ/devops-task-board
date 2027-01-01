@@ -1,0 +1,58 @@
+2027-01-01T11:17:46Z
+
+### 1. A new task is visible through every replica
+{"id": 5, "title": "Validation 111746", "done": false}
+task-board-789fbdbb4c-b9xdn  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-789fbdbb4c-p7jv7  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-789fbdbb4c-z6rgq  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+
+### 2. Rolling restart of all app Pods, with requests running the whole time
+deployment.apps/task-board restarted
+deployment "task-board" successfully rolled out
+requests during the rollout: 396 succeeded, 0 failed
+Same tasks, new Pods:
+task-board-5755fb79cb-75qbp  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-hbc48  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-l7l46  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+
+### 3. The database Pod is deleted: data stays on the volume
+pod "postgres-0" deleted from task-board namespace
+partitioned roll out complete: 1 new pods have been updated...
+task-board-5755fb79cb-75qbp  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-hbc48  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-l7l46  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+
+### 4. Database stopped (replicas 0 through Git): not ready, but alive and not restarted
+Argo CD synced: b072fe1 Stop PostgreSQL to validate readiness
+NAME                          READY   STATUS    RESTARTS   AGE
+task-board-5755fb79cb-75qbp   0/1     Running   0          49s
+task-board-5755fb79cb-hbc48   0/1     Running   0          43s
+task-board-5755fb79cb-l7l46   0/1     Running   0          37s
+- /readyz
+task-board-5755fb79cb-75qbp  {"error": "The database is unavailable. Please try again shortly."}  HTTP 503
+task-board-5755fb79cb-hbc48  {"error": "The database is unavailable. Please try again shortly."}  HTTP 503
+task-board-5755fb79cb-l7l46  {"error": "The database is unavailable. Please try again shortly."}  HTTP 503
+- /healthcheck
+task-board-5755fb79cb-75qbp  {"status": "healthy", "timestamp": "2027-01-01T11:18:41.469714+00:00"}  HTTP 200
+task-board-5755fb79cb-hbc48  {"status": "healthy", "timestamp": "2027-01-01T11:18:41.476137+00:00"}  HTTP 200
+task-board-5755fb79cb-l7l46  {"status": "healthy", "timestamp": "2027-01-01T11:18:41.482045+00:00"}  HTTP 200
+through the Ingress: no available server
+  HTTP 503
+Argo CD synced: 3c011c2 Start PostgreSQL again
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          10s
+task-board-5755fb79cb-75qbp   1/1     Running   0          70s
+task-board-5755fb79cb-hbc48   1/1     Running   0          64s
+task-board-5755fb79cb-l7l46   1/1     Running   0          58s
+task-board-5755fb79cb-75qbp  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-hbc48  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+task-board-5755fb79cb-l7l46  {"tasks": [{1, "Build Docker image", true}, {2, "Deploy application to Kubernetes", true}, {3, "Configure Prometheus monitoring", true}, {4, "pg-consistency-check", false}, {5, "Validation 111746", false}]}  HTTP 200
+
+### 5. Only the app can reach the database
+another namespace:            10.42.0.69:5432 - no response
+warning: couldn't attach to pod/net-test, falling back to streaming logs: unable to upgrade connection: container net-test not found in pod net-test_default
+10.42.0.69:5432 - no response
+same namespace, not the app:  10.42.0.69:5432 - no response
+warning: couldn't attach to pod/net-test, falling back to streaming logs: unable to upgrade connection: container net-test not found in pod net-test_task-board
+10.42.0.69:5432 - no response
+the app:                      connected

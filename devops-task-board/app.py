@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from functools import wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,12 +12,17 @@ from urllib.parse import urlparse
 
 import psycopg
 from database import DatabaseUnavailable, TaskStore, settings_from_env
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s %(levelname)s %(message)s',
-    stream=sys.stdout
+from observability import (
+    DATABASE_ERRORS,
+    HTTP_DURATION,
+    HTTP_REQUESTS,
+    TASK_FAILURES,
+    TASK_OPERATIONS,
+    configure_logging,
 )
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+configure_logging()
 
 logger = logging.getLogger('devops-task-board')
 logger.setLevel(logging.INFO)
@@ -27,16 +33,59 @@ ROOT = Path(__file__).resolve().parent
 STORE = None
 
 
-def handle_database_errors(method):
-    """Answer with clear JSON instead of dropping the connection."""
+# Called every few seconds by Kubernetes and Prometheus. Logged only on failure.
+QUIET_ROUTES = ('/healthcheck', '/readyz', '/metrics')
+
+WRITE_OPERATIONS = {
+    'POST': 'create',
+    'PATCH': 'update',
+    'DELETE': 'delete'
+}
+
+
+def log(level, event, message, **fields):
+    logger.log(
+        level,
+        message,
+        extra={'fields': {'event': event, **fields}}
+    )
+
+
+def route_of(path):
+    """Group paths, so metrics do not get a new series for every task id."""
+
+    if path in ('/', '/api/tasks', *QUIET_ROUTES):
+        return path
+    if path.startswith('/api/tasks/'):
+        return '/api/tasks/{id}'
+    if path.startswith('/static/'):
+        return '/static/*'
+    return 'other'
+
+
+def observed(method):
+    """Turn database errors into clear answers, then log and count the request."""
 
     @wraps(method)
     def wrapper(self):
+        start = time.perf_counter()
+        route = route_of(urlparse(self.path).path)
+        operation = WRITE_OPERATIONS.get(self.command)
+        self.status = 500
+
         try:
-            return method(self)
+            method(self)
         except DatabaseUnavailable as error:
-            logger.error('Database unavailable: %s', error)
-            return self.respond(
+            DATABASE_ERRORS.inc()
+            log(
+                logging.ERROR,
+                'database_unavailable',
+                str(error),
+                route=route
+            )
+            if operation:
+                TASK_FAILURES.labels(operation, 'database').inc()
+            self.respond(
                 503,
                 {
                     'error': (
@@ -46,8 +95,29 @@ def handle_database_errors(method):
                 }
             )
         except psycopg.Error:
-            logger.exception('Unexpected database error')
-            return self.respond(500, {'error': 'Internal server error'})
+            logger.exception(
+                'Unexpected database error',
+                extra={'fields': {'event': 'database_error', 'route': route}}
+            )
+            if operation:
+                TASK_FAILURES.labels(operation, 'database').inc()
+            self.respond(500, {'error': 'Internal server error'})
+        finally:
+            seconds = time.perf_counter() - start
+            HTTP_REQUESTS.labels(self.command, route, self.status).inc()
+            HTTP_DURATION.labels(self.command, route).observe(seconds)
+
+            if route not in QUIET_ROUTES or self.status >= 400:
+                log(
+                    logging.ERROR if self.status >= 500 else logging.INFO,
+                    'http_request',
+                    f'{self.command} {route} {self.status}',
+                    method=self.command,
+                    route=route,
+                    status=self.status,
+                    duration_ms=round(seconds * 1000, 1),
+                    client=self.client_address[0]
+                )
 
     return wrapper
 
@@ -67,8 +137,15 @@ def is_valid_title(title):
 
 class Handler(BaseHTTPRequestHandler):
 
+    def log_request(self, code='-', size='-'):
+        """Requests are logged by observed()."""
+
     def log_message(self, fmt, *args):
-        logger.info('%s %s', self.address_string(), fmt % args)
+        log(logging.WARNING, 'http_error', fmt % args)
+
+    def send_response(self, code, message=None):
+        self.status = int(code)
+        super().send_response(code, message)
 
     def send_bytes(
         self,
@@ -100,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             return None
 
-    @handle_database_errors
+    @observed
     def do_GET(self):
         path = urlparse(self.path).path
 
@@ -122,6 +199,13 @@ class Handler(BaseHTTPRequestHandler):
                         timezone.utc
                     ).isoformat()
                 }
+            )
+
+        if path == '/metrics':
+            return self.send_bytes(
+                200,
+                generate_latest(),
+                CONTENT_TYPE_LATEST
             )
 
         if path == '/api/tasks':
@@ -161,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             content_type
         )
 
-    @handle_database_errors
+    @observed
     def do_POST(self):
         if urlparse(self.path).path != '/api/tasks':
             return self.respond(404, {'error': 'Not found'})
@@ -170,6 +254,7 @@ class Handler(BaseHTTPRequestHandler):
         title = obj.get('title') if obj else None
 
         if not is_valid_title(title):
+            TASK_FAILURES.labels('create', 'invalid').inc()
             return self.respond(
                 400,
                 {'error': 'Title must contain 1–120 characters'}
@@ -177,11 +262,12 @@ class Handler(BaseHTTPRequestHandler):
 
         task = STORE.create(title.strip())
 
-        logger.info('Created task id=%s', task['id'])
+        TASK_OPERATIONS.labels('create').inc()
+        log(logging.INFO, 'task_create', 'Task created', task_id=task['id'])
 
         return self.respond(201, task)
 
-    @handle_database_errors
+    @observed
     def do_PATCH(self):
         path = urlparse(self.path).path
 
@@ -196,6 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         obj = self.read_json()
 
         if not obj or not isinstance(obj.get('done'), bool):
+            TASK_FAILURES.labels('update', 'invalid').inc()
             return self.respond(
                 400,
                 {'error': 'done must be boolean'}
@@ -204,11 +291,20 @@ class Handler(BaseHTTPRequestHandler):
         task = STORE.set_done(task_id, obj['done'])
 
         if task:
+            operation = 'complete' if task['done'] else 'reopen'
+            TASK_OPERATIONS.labels(operation).inc()
+            log(
+                logging.INFO,
+                f'task_{operation}',
+                'Task updated',
+                task_id=task_id
+            )
             return self.respond(200, task)
 
+        TASK_FAILURES.labels('update', 'not_found').inc()
         return self.respond(404, {'error': 'Task not found'})
 
-    @handle_database_errors
+    @observed
     def do_DELETE(self):
         path = urlparse(self.path).path
 
@@ -221,9 +317,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, {'error': 'Not found'})
 
         if STORE.delete(task_id):
+            TASK_OPERATIONS.labels('delete').inc()
+            log(
+                logging.INFO,
+                'task_delete',
+                'Task deleted',
+                task_id=task_id
+            )
             return self.respond(200, {'deleted': task_id})
 
+        TASK_FAILURES.labels('delete', 'not_found').inc()
         return self.respond(404, {'error': 'Task not found'})
+
+
+class Server(ThreadingHTTPServer):
+
+    def handle_error(self, request, client_address):
+        """Log crashes as JSON too, instead of a plain-text traceback."""
+
+        if isinstance(sys.exception(), ConnectionError):
+            log(logging.WARNING, 'client_disconnected', 'Client disconnected')
+        else:
+            logger.exception(
+                'Unhandled error',
+                extra={'fields': {'event': 'unhandled_error'}}
+            )
 
 
 if __name__ == '__main__':
@@ -231,22 +349,23 @@ if __name__ == '__main__':
         port = int(os.environ.get('PORT', '8080'))
         settings = settings_from_env()
     except ValueError as error:
-        logger.critical('Invalid configuration: %s', error)
+        log(
+            logging.CRITICAL,
+            'invalid_configuration',
+            f'Invalid configuration: {error}'
+        )
         sys.exit(1)
 
     STORE = TaskStore(settings)
 
     # B104: the app must listen on all interfaces to be reachable from outside
     # its container. Exposure is controlled by Docker and Kubernetes.
-    server = ThreadingHTTPServer(
+    server = Server(
         ('0.0.0.0', port),  # nosec B104
         Handler
     )
 
-    logger.info(
-        'DevOps Task Board listening on port %s',
-        port
-    )
+    log(logging.INFO, 'startup', 'DevOps Task Board started', port=port)
 
     try:
         server.serve_forever()
@@ -255,4 +374,5 @@ if __name__ == '__main__':
     finally:
         server.server_close()
         STORE.close()
+        log(logging.INFO, 'shutdown', 'DevOps Task Board stopped')
 

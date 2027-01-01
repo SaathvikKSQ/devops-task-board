@@ -1,0 +1,2 @@
+Grafana test alert, as received by the webhook:
+{"status": "firing", "alert": "Delivery test", "severity": null, "summary": "Test only", "startsAt": "2027-01-01T11:28:35.317187445Z", "endsAt": "0001-01-01T00:00:00Z"}

@@ -1,0 +1,40 @@
+$ scripts/test-container.sh devops-task-board:dev
+== API tests
+/readyz returns 200
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /tmp/claude-1000/-home-ubuntu-devops-task-board/50444fec-fbbd-41ef-bf08-5253c900ef63/scratchpad/venv/bin/python3
+rootdir: /home/ubuntu/devops-task-board
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0
+collecting ... collected 13 items
+
+test/api/test_container.py::test_health_endpoints[/healthcheck-healthy] PASSED [  7%]
+test/api/test_container.py::test_health_endpoints[/readyz-ready] PASSED  [ 15%]
+test/api/test_container.py::test_frontend_is_served[/-<title>DevOps Task Board</title>] PASSED [ 23%]
+test/api/test_container.py::test_frontend_is_served[/static/app.js-loadTasks] PASSED [ 30%]
+test/api/test_container.py::test_frontend_is_served[/static/styles.css-{] PASSED [ 38%]
+test/api/test_container.py::test_frontend_is_served[/static/images/logo.svg-<svg] PASSED [ 46%]
+test/api/test_container.py::test_frontend_is_served[/static/images/empty-state.svg-<svg] PASSED [ 53%]
+test/api/test_container.py::test_task_lifecycle PASSED                   [ 61%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload0] PASSED [ 69%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload1] PASSED [ 76%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload2] PASSED [ 84%]
+test/api/test_container.py::test_missing_task_returns_404 PASSED         [ 92%]
+test/api/test_container.py::test_metrics_are_served PASSED               [100%]
+
+============================== 13 passed in 0.09s ==============================
+== Tasks survive an app restart
+{"id": 5, "title": "Survives a restart", "done": false}
+/readyz returns 200
+The task is still there
+== Database outage: not ready, but still alive
+/readyz returns 503
+/healthcheck returns 200
+/api/tasks returns 503
+{"error": "The database is unavailable. Please try again shortly."}
+== Recovery without restarting the app
+/readyz returns 200
+== Every log line is JSON, including startup and shutdown
+events: database_unavailable, http_request, log, schema_created, shutdown, startup, task_complete, task_create, task_delete
+ALL CONTAINER TESTS PASSED
+exit code: 0

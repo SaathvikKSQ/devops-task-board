@@ -91,7 +91,10 @@ class TaskStore:
             row = conn.execute("SELECT to_regclass('tasks') AS name").fetchone()
             if row["name"] is None:
                 conn.execute(SCHEMA.read_bytes())
-                logger.info("Created database schema")
+                logger.info(
+                    "Created database schema",
+                    extra={"fields": {"event": "schema_created"}},
+                )
         self._schema_ready = True
 
     def check(self):

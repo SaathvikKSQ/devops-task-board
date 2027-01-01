@@ -16,7 +16,8 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
 
 ## Layout
 
-- `devops-task-board/`: `app.py` (HTTP), `database.py` (PostgreSQL), `schema.sql`, frontend
+- `devops-task-board/`: `app.py` (HTTP), `database.py` (PostgreSQL), `observability.py`
+  (metrics, JSON logs), `schema.sql`, frontend
 - `test/test_app.py`: unit tests, need PostgreSQL. `test/api/`: tests against a running
   container, started by `scripts/test-container.sh`
 - `scripts/scan-image.sh`: Trivy scan, used by CI and locally
@@ -24,6 +25,8 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
   commit the new image tag to the `gitops` branch)
 - `scripts/cluster/`: install K3s, Helm and Argo CD, create the database Secret. Guide: `docs/kubernetes.md`
 - `argocd/`: Argo CD Helm values and the Application
+- `monitoring/`: Helm values, dashboards and alerts. Apply with
+  `scripts/cluster/5-install-monitoring.sh`. Guide: `docs/monitoring.md`
 - `gitops` branch: Kubernetes manifests in `task-board/`. Argo CD deploys this branch.
   Change the cluster through Git, not `kubectl edit`.
 

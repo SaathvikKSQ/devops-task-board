@@ -1,0 +1,79 @@
+# Alloy reads Pod logs and events through the Kubernetes API and sends them to Loki.
+# It needs no root access and no access to the server's disk.
+crds: {create: false}
+configReloader: {enabled: false}
+
+controller:
+  type: deployment
+  replicas: 1
+
+rbac:
+  # Only the app's namespace, and only what log collection needs.
+  namespaces: [task-board]
+  rules:
+    - apiGroups: [""]
+      resources: [pods, pods/log, events]
+      verbs: [get, list, watch]
+  clusterRules: []
+
+alloy:
+  enableReporting: false
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+        namespaces {
+          names = ["task-board"]
+        }
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.process.pods.receiver]
+      }
+
+      // The app logs JSON. Make "level" a label, so errors are quick to find.
+      loki.process "pods" {
+        stage.json {
+          expressions = { level = "level" }
+        }
+        stage.labels {
+          values = { level = "" }
+        }
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      // Kubernetes events: restarts, failed probes, scheduling problems.
+      loki.source.kubernetes_events "events" {
+        namespaces = ["task-board"]
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      loki.write "loki" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
