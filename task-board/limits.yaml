@@ -1,0 +1,26 @@
+# Upper limit for the whole namespace. Leaves room for 3 app replicas, one extra
+# Pod during rolling updates, and a small database later.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: task-board
+spec:
+  hard:
+    pods: "10"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "3"
+    limits.memory: 2Gi
+---
+# Defaults and bounds for each container.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: task-board
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+      default: {cpu: 250m, memory: 128Mi}
+      min: {cpu: 10m, memory: 16Mi}
+      max: {cpu: "1", memory: 512Mi}

@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-board
+  labels:
+    app.kubernetes.io/name: task-board
+    app.kubernetes.io/component: web
+  annotations:
+    kubernetes.io/description: >-
+      Task board web UI and REST API. Tasks are kept in each Pod's memory.
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: task-board
+  # Start one new Pod, wait until it is ready, then stop an old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: task-board
+        app.kubernetes.io/component: web
+      annotations:
+        kubectl.kubernetes.io/default-container: task-board
+    spec:
+      serviceAccountName: task-board
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: task-board
+          image: task-board # replaced by kustomization.yaml
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: task-board-config
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # Up to 30 seconds to start. The other probes wait for this one.
+          startupProbe:
+            httpGet: {path: /healthcheck, port: http}
+            periodSeconds: 1
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthcheck, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving while the Service stops sending new requests.
+            preStop:
+              sleep: {seconds: 5}

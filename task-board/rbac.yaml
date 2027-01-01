@@ -1,0 +1,34 @@
+# The app never calls the Kubernetes API, so its identity has no permissions
+# and no token is mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: task-board
+automountServiceAccountToken: false
+---
+# Read-only access for people who troubleshoot the app. It cannot read Secrets
+# or change anything. Changes go through Git.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: task-board-viewer
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, events, configmaps]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: task-board-viewers
+subjects:
+  - kind: Group
+    name: task-board-viewers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: task-board-viewer
+  apiGroup: rbac.authorization.k8s.io
