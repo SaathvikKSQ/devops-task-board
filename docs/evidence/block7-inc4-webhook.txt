@@ -1,0 +1,9 @@
+# Scenario 4: what the webhook receiver printed
+
+## Firing, captured 2027-01-01T18:03:17Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=4m
+{"status": "firing", "alert": "Application unavailable", "severity": "critical", "summary": "No task board Pod is ready", "startsAt": "2027-01-01T18:03:00Z", "endsAt": "0001-01-01T00:00:00Z"}
+
+## Resolved, captured 2027-01-01T18:05:42Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=5m | grep resolved
+{"status": "resolved", "alert": "Application unavailable", "severity": "critical", "summary": "No task board Pod is ready", "startsAt": "2027-01-01T18:03:00Z", "endsAt": "2027-01-01T18:04:30Z"}

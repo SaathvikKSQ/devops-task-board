@@ -1,0 +1,130 @@
+# Scenario 4: all app Pods unready. Captured 2027-01-01T18:01:53Z during the failure
+
+$ kubectl -n task-board get pods,deployment,statefulset
+NAME                             READY   STATUS    RESTARTS   AGE
+pod/postgres-0                   1/1     Running   0          25m
+pod/task-board-d666c88bd-52q5f   0/1     Running   0          35s
+pod/task-board-d666c88bd-6x9sw   0/1     Running   0          35s
+pod/task-board-d666c88bd-jmkng   0/1     Running   0          35s
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/task-board   0/3     3            0           8h
+
+NAME                        READY   AGE
+statefulset.apps/postgres   1/1     7h16m
+
+$ kubectl -n task-board get events --sort-by=.lastTimestamp | tail -15
+32s         Normal    Pulled              pod/task-board-d666c88bd-52q5f     Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+32s         Normal    Pulled              pod/task-board-d666c88bd-6x9sw     Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+32s         Normal    Created             pod/task-board-d666c88bd-52q5f     Container created
+32s         Normal    Started             pod/task-board-d666c88bd-jmkng     Container started
+32s         Normal    Created             pod/task-board-d666c88bd-jmkng     Container created
+32s         Normal    Pulled              pod/task-board-d666c88bd-jmkng     Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+32s         Normal    Started             pod/task-board-d666c88bd-52q5f     Container started
+32s         Normal    Created             pod/task-board-d666c88bd-6x9sw     Container created
+32s         Normal    Started             pod/task-board-d666c88bd-6x9sw     Container started
+26s         Warning   Unhealthy           pod/task-board-d666c88bd-6x9sw     Startup probe failed: Get "http://10.42.0.93:8080/healthcheck": dial tcp 10.42.0.93:8080: connect: connection refused
+26s         Warning   Unhealthy           pod/task-board-d666c88bd-52q5f     Startup probe failed: Get "http://10.42.0.92:8080/healthcheck": dial tcp 10.42.0.92:8080: connect: connection refused
+26s         Warning   Unhealthy           pod/task-board-d666c88bd-jmkng     Startup probe failed: Get "http://10.42.0.91:8080/healthcheck": dial tcp 10.42.0.91:8080: connect: connection refused
+5s          Warning   Unhealthy           pod/task-board-d666c88bd-jmkng     Readiness probe failed: HTTP probe failed with statuscode: 404
+5s          Warning   Unhealthy           pod/task-board-d666c88bd-52q5f     Readiness probe failed: HTTP probe failed with statuscode: 404
+5s          Warning   Unhealthy           pod/task-board-d666c88bd-6x9sw     Readiness probe failed: HTTP probe failed with statuscode: 404
+
+$ kubectl -n task-board get endpointslices -l kubernetes.io/service-name=task-board -o jsonpath='{range .items[*].endpoints[*]}{.targetRef.name} ready={.conditions.ready}{"\n"}{end}'
+task-board-d666c88bd-jmkng ready=false
+task-board-d666c88bd-52q5f ready=false
+task-board-d666c88bd-6x9sw ready=false
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Progressing
+
+$ curl -si -m 8 http://localhost:30080/readyz
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Fri, 01 Jan 2027 18:01:54 GMT
+Content-Length: 20
+
+no available server
+
+$ git log -1 -p --format="%h %an %aI %s" origin/gitops
+352054d SaathvikKSQ 2027-01-01T18:01:13+00:00 Block 7 scenario 4: make all app Pods unready
+
+diff --git a/task-board/deployment.yaml b/task-board/deployment.yaml
+index a263dd2..629e249 100644
+--- a/task-board/deployment.yaml
++++ b/task-board/deployment.yaml
+@@ -19,7 +19,7 @@ spec:
+     type: RollingUpdate
+     rollingUpdate:
+       maxSurge: 1
+-      maxUnavailable: 0
++      maxUnavailable: 100%
+   template:
+     metadata:
+       labels:
+@@ -93,7 +93,7 @@ spec:
+             failureThreshold: 30
+           readinessProbe:
+             # Fails when the database cannot be reached.
+-            httpGet: {path: /readyz, port: http}
++            httpGet: {path: /ready, port: http}
+             periodSeconds: 5
+             timeoutSeconds: 3
+             failureThreshold: 2
+
+
+# After the fix, captured 2027-01-01T18:05:43Z
+
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          29m
+task-board-58c6b4ddcb-h6l9m   1/1     Running   0          118s
+task-board-58c6b4ddcb-qgmbg   1/1     Running   0          110s
+task-board-58c6b4ddcb-xng5t   1/1     Running   0          103s
+
+NAME         SYNC     HEALTH    AUTOSYNC                        REVISION
+task-board   Synced   Healthy   map[prune:true selfHeal:true]   afa14cf3b99d8d1d5c347d467f1a5893a5c7abe5
+
+GET /healthcheck 200
+GET /readyz 200
+Task list is identical before and after
+
+# Timeline of state changes (UTC)
+18:01:18Z  argocd: Synced/Healthy 4c6a6b687a5c50c0ad714fc87bd7f0ea6d6120d4 -> OutOfSync/Healthy 352054d74ed085f154b35f1fa06fb78f5cd7ade8
+18:01:22Z  app pods ready: 3 -> 0
+18:01:22Z  argocd: OutOfSync/Healthy 352054d74ed085f154b35f1fa06fb78f5cd7ade8 -> Synced/Progressing 352054d74ed085f154b35f1fa06fb78f5cd7ade8
+18:01:22Z  pod task-board-58c6b4ddcb-58nsl: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+18:01:22Z  pod task-board-58c6b4ddcb-6wcn7: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+18:01:22Z  pod task-board-58c6b4ddcb-gzjbg: 1/1 Running restarts=0 -> 1/1 Terminating restarts=0
+18:01:22Z  GET /healthcheck: 200 -> 503
+18:01:22Z  GET /readyz: 200 -> 503
+18:01:27Z  pod task-board-d666c88bd-52q5f: 0/1 PodInitializing restarts=0 -> 0/1 Running restarts=0
+18:01:27Z  pod task-board-d666c88bd-6x9sw: 0/1 PodInitializing restarts=0 -> 0/1 Running restarts=0
+18:01:27Z  pod task-board-d666c88bd-jmkng: 0/1 PodInitializing restarts=0 -> 0/1 Running restarts=0
+18:01:27Z  pod task-board-58c6b4ddcb-58nsl: 1/1 Terminating restarts=0 -> deleted
+18:01:27Z  pod task-board-58c6b4ddcb-6wcn7: 1/1 Terminating restarts=0 -> deleted
+18:01:27Z  pod task-board-58c6b4ddcb-gzjbg: 1/1 Terminating restarts=0 -> deleted
+18:02:01Z  alert Application unavailable: inactive -> pending
+18:03:00Z  alert Application unavailable: pending -> firing
+18:03:45Z  argocd: Synced/Progressing 352054d74ed085f154b35f1fa06fb78f5cd7ade8 -> OutOfSync/Progressing afa14cf3b99d8d1d5c347d467f1a5893a5c7ab
+18:03:48Z  argocd: OutOfSync/Progressing afa14cf3b99d8d1d5c347d467f1a5893a5c7ab -> Synced/Progressing afa14cf3b99d8d1d5c347d467f1a5893a5c7abe5
+18:03:55Z  app pods ready: 0 -> 1
+18:03:55Z  pod task-board-58c6b4ddcb-h6l9m: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+18:03:55Z  pod task-board-d666c88bd-jmkng: 0/1 Running restarts=0 -> 0/1 Terminating restarts=0
+18:03:55Z  GET /healthcheck: 503 -> 200
+18:03:55Z  GET /readyz: 503 -> 200
+18:03:59Z  pod task-board-d666c88bd-jmkng: 0/1 Terminating restarts=0 -> deleted
+18:04:02Z  app pods ready: 1 -> 2
+18:04:02Z  pod task-board-58c6b4ddcb-qgmbg: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+18:04:02Z  pod task-board-d666c88bd-52q5f: 0/1 Running restarts=0 -> 0/1 Terminating restarts=0
+18:04:06Z  pod task-board-58c6b4ddcb-xng5t: 0/1 Init:0/1 restarts=0 -> 0/1 Running restarts=0
+18:04:06Z  pod task-board-d666c88bd-52q5f: 0/1 Terminating restarts=0 -> deleted
+18:04:09Z  app pods ready: 2 -> 3
+18:04:09Z  argocd: Synced/Progressing afa14cf3b99d8d1d5c347d467f1a5893a5c7abe5 -> Synced/Healthy afa14cf3b99d8d1d5c347d467f1a5893a5c7abe5
+18:04:09Z  pod task-board-58c6b4ddcb-xng5t: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+18:04:09Z  pod task-board-d666c88bd-6x9sw: 0/1 Running restarts=0 -> 0/1 Terminating restarts=0
+18:04:13Z  pod task-board-d666c88bd-6x9sw: 0/1 Terminating restarts=0 -> deleted
+18:04:30Z  alert Application unavailable: firing -> inactive
+18:04:40Z  alert Rollout stuck: inactive -> pending
+18:05:11Z  alert Rollout stuck: pending -> inactive

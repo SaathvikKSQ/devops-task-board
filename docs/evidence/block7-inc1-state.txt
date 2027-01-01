@@ -1,0 +1,113 @@
+# Scenario 1: PostgreSQL stopped. Captured 2027-01-01T17:34:03Z during the outage
+
+$ kubectl -n task-board get pods,statefulset,deployment,pvc -o wide
+NAME                              READY   STATUS    RESTARTS   AGE     IP           NODE              NOMINATED NODE   READINESS GATES
+pod/task-board-58c6b4ddcb-58nsl   0/1     Running   0          5h54m   10.42.0.84   ip-172-31-44-88   <none>           <none>
+pod/task-board-58c6b4ddcb-6wcn7   0/1     Running   0          5h54m   10.42.0.83   ip-172-31-44-88   <none>           <none>
+pod/task-board-58c6b4ddcb-gzjbg   0/1     Running   0          5h54m   10.42.0.82   ip-172-31-44-88   <none>           <none>
+
+NAME                        READY   AGE     CONTAINERS   IMAGES
+statefulset.apps/postgres   0/0     6h48m   postgres     postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                           SELECTOR
+deployment.apps/task-board   0/3     3            0           8h    task-board   ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a   app.kubernetes.io/name=task-board
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE     VOLUMEMODE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-3a7014c3-59d6-4e22-af03-6d88e36c23c6   1Gi        RWO            local-path     <unset>                 6h48m   Filesystem
+
+$ kubectl -n task-board get events --sort-by=.lastTimestamp | tail -12
+28m         Warning   BackOff             pod/task-board-7f54b47d55-nq6sb    Back-off restarting failed container task-board in pod task-board-7f54b47d55-nq6sb_task-board(83806dc8-6c75-4e7d-985e-d7496ea76d20)
+27m         Warning   Unhealthy           pod/task-board-7f54b47d55-nq6sb    Startup probe failed: Get "http://10.42.0.86:8080/healthcheck": dial tcp 10.42.0.86:8080: connect: connection refused
+26m         Normal    Pulled              pod/task-board-7f54b47d55-nq6sb    Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+26m         Normal    Created             pod/task-board-7f54b47d55-nq6sb    Container created
+26m         Normal    Started             pod/task-board-7f54b47d55-nq6sb    Container started
+26m         Normal    SuccessfulDelete    replicaset/task-board-7f54b47d55   Deleted pod: task-board-7f54b47d55-nq6sb
+26m         Normal    ScalingReplicaSet   deployment/task-board              Scaled down replica set task-board-7f54b47d55 from 1 to 0
+30s         Normal    SuccessfulDelete    statefulset/postgres               Delete Pod postgres-0 in StatefulSet postgres successful
+30s         Normal    Killing             pod/postgres-0                     Stopping container postgres
+5s          Warning   Unhealthy           pod/task-board-58c6b4ddcb-gzjbg    Readiness probe failed: HTTP probe failed with statuscode: 503
+4s          Warning   Unhealthy           pod/task-board-58c6b4ddcb-6wcn7    Readiness probe failed: HTTP probe failed with statuscode: 503
+3s          Warning   Unhealthy           pod/task-board-58c6b4ddcb-58nsl    Readiness probe failed: HTTP probe failed with statuscode: 503
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Progressing
+
+$ curl -si -m 8 http://localhost:30080/readyz
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Fri, 01 Jan 2027 17:34:03 GMT
+Content-Length: 20
+
+no available server
+
+$ curl -si -m 8 http://localhost:30080/api/tasks
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Fri, 01 Jan 2027 17:34:03 GMT
+Content-Length: 20
+
+no available server
+
+$ git log -1 -p --format="%h %an %aI %s" origin/gitops
+836c1fb SaathvikKSQ 2027-01-01T17:33:27+00:00 Block 7 scenario 1: stop PostgreSQL
+
+diff --git a/task-board/postgres.yaml b/task-board/postgres.yaml
+index d6b3c68..2dbf93f 100644
+--- a/task-board/postgres.yaml
++++ b/task-board/postgres.yaml
+@@ -38,7 +38,7 @@ metadata:
+     app.kubernetes.io/component: database
+ spec:
+   serviceName: postgres
+-  replicas: 1
++  replicas: 0
+   selector:
+     matchLabels:
+       app.kubernetes.io/name: postgres
+
+
+# After the fix, captured 2027-01-01T17:38:55Z
+
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          2m58s
+task-board-58c6b4ddcb-58nsl   1/1     Running   0          5h59m
+task-board-58c6b4ddcb-6wcn7   1/1     Running   0          5h59m
+task-board-58c6b4ddcb-gzjbg   1/1     Running   0          5h59m
+
+NAME         SYNC     HEALTH    AUTOSYNC                        REVISION
+task-board   Synced   Healthy   map[prune:true selfHeal:true]   67bdc92a78d02da11ccd5e56e4fa06c0299048e7
+
+GET /healthcheck 200
+GET /readyz 200
+Task list is identical before and after
+
+# Timeline of state changes (UTC)
+17:33:32Z  argocd: Synced/Healthy 207c4b618830a5e12e0df5c283895637a33409d2 -> OutOfSync/Healthy 836c1fb399d63d0e59151ec7fe51810492451f98
+17:33:38Z  postgres pods ready: 1 -> 0
+17:33:38Z  argocd: OutOfSync/Healthy 836c1fb399d63d0e59151ec7fe51810492451f98 -> Synced/Healthy 836c1fb399d63d0e59151ec7fe51810492451f98
+17:33:38Z  GET /readyz: 200 -> 503
+17:33:44Z  pod task-board-58c6b4ddcb-gzjbg: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+17:33:47Z  app pods ready: 3 -> 0
+17:33:47Z  argocd: Synced/Healthy 836c1fb399d63d0e59151ec7fe51810492451f98 -> Synced/Progressing 836c1fb399d63d0e59151ec7fe51810492451f98
+17:33:47Z  pod task-board-58c6b4ddcb-58nsl: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+17:33:47Z  pod task-board-58c6b4ddcb-6wcn7: 1/1 Running restarts=0 -> 0/1 Running restarts=0
+17:33:47Z  GET /healthcheck: 200 -> 503
+17:34:11Z  alert Application unavailable: inactive -> pending
+17:34:15Z  alert Database unavailable: inactive -> pending
+17:35:13Z  alert Application unavailable: pending -> firing
+17:35:13Z  alert Database unavailable: pending -> firing
+17:35:59Z  argocd: Synced/Progressing 836c1fb399d63d0e59151ec7fe51810492451f98 -> Synced/Progressing 67bdc92a78d02da11ccd5e56e4fa06c0299048e7
+17:36:02Z  postgres pods ready: 0 -> 1
+17:36:06Z  app pods ready: 0 -> 1
+17:36:06Z  pod task-board-58c6b4ddcb-6wcn7: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+17:36:06Z  pod task-board-58c6b4ddcb-gzjbg: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+17:36:06Z  GET /healthcheck: 503 -> 200
+17:36:06Z  GET /readyz: 503 -> 200
+17:36:09Z  app pods ready: 1 -> 3
+17:36:09Z  argocd: Synced/Progressing 67bdc92a78d02da11ccd5e56e4fa06c0299048e7 -> Synced/Healthy 67bdc92a78d02da11ccd5e56e4fa06c0299048e7
+17:36:09Z  pod task-board-58c6b4ddcb-58nsl: 0/1 Running restarts=0 -> 1/1 Running restarts=0
+17:36:13Z  alert Application unavailable: firing -> inactive
+17:38:12Z  alert Database unavailable: firing -> inactive

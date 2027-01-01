@@ -1,0 +1,108 @@
+# Scenario 2: crash loop after a bad setting. Captured 2027-01-01T17:43:25Z during the failure
+
+$ kubectl -n task-board get pods,deployment,replicasets -o wide
+NAME                              READY   STATUS             RESTARTS      AGE     IP           NODE              NOMINATED NODE   READINESS GATES
+pod/postgres-0                    1/1     Running            0             7m28s   10.42.0.87   ip-172-31-44-88   <none>           <none>
+pod/task-board-58c6b4ddcb-58nsl   1/1     Running            0             6h3m    10.42.0.84   ip-172-31-44-88   <none>           <none>
+pod/task-board-58c6b4ddcb-6wcn7   1/1     Running            0             6h3m    10.42.0.83   ip-172-31-44-88   <none>           <none>
+pod/task-board-58c6b4ddcb-gzjbg   1/1     Running            0             6h3m    10.42.0.82   ip-172-31-44-88   <none>           <none>
+pod/task-board-7f54b47d55-kdbpc   0/1     CrashLoopBackOff   4 (36s ago)   2m23s   10.42.0.88   ip-172-31-44-88   <none>           <none>
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                           SELECTOR
+deployment.apps/task-board   3/3     1            3           8h    task-board   ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a   app.kubernetes.io/name=task-board
+
+NAME                                    DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                           SELECTOR
+replicaset.apps/task-board-5755fb79cb   0         0         0       6h25m   task-board   ghcr.io/saathvikksq/devops-task-board:a9ef764d1e64cc17e9b6bc997b33fa60c22aed07   app.kubernetes.io/name=task-board,pod-template-hash=5755fb79cb
+replicaset.apps/task-board-58c6b4ddcb   3         3         3       6h3m    task-board   ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a   app.kubernetes.io/name=task-board,pod-template-hash=58c6b4ddcb
+replicaset.apps/task-board-789fbdbb4c   0         0         0       6h49m   task-board   ghcr.io/saathvikksq/devops-task-board:a9ef764d1e64cc17e9b6bc997b33fa60c22aed07   app.kubernetes.io/name=task-board,pod-template-hash=789fbdbb4c
+replicaset.apps/task-board-7f54b47d55   1         1         0       37m     task-board   ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a   app.kubernetes.io/name=task-board,pod-template-hash=7f54b47d55
+
+$ kubectl -n task-board get events --sort-by=.lastTimestamp --field-selector involvedObject.name=task-board-7f54b47d55-kdbpc
+LAST SEEN   TYPE      REASON      OBJECT                            MESSAGE
+2m23s       Normal    Scheduled   pod/task-board-7f54b47d55-kdbpc   Successfully assigned task-board/task-board-7f54b47d55-kdbpc to ip-172-31-44-88
+2m23s       Normal    Pulled      pod/task-board-7f54b47d55-kdbpc   Container image "postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5" already present on machine and can be accessed by the pod
+2m23s       Normal    Created     pod/task-board-7f54b47d55-kdbpc   Container created
+2m23s       Normal    Started     pod/task-board-7f54b47d55-kdbpc   Container started
+113s        Warning   BackOff     pod/task-board-7f54b47d55-kdbpc   Back-off restarting failed container task-board in pod task-board-7f54b47d55-kdbpc_task-board(1272711f-a784-4741-968e-15cc68cab7e0)
+88s         Warning   Unhealthy   pod/task-board-7f54b47d55-kdbpc   Startup probe failed: Get "http://10.42.0.88:8080/healthcheck": dial tcp 10.42.0.88:8080: connect: connection refused
+41s         Normal    Pulled      pod/task-board-7f54b47d55-kdbpc   Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+40s         Normal    Created     pod/task-board-7f54b47d55-kdbpc   Container created
+40s         Normal    Started     pod/task-board-7f54b47d55-kdbpc   Container started
+
+$ kubectl -n task-board logs task-board-7f54b47d55-kdbpc -c task-board --previous
+{"timestamp": "2027-01-01T17:42:49.300+00:00", "level": "CRITICAL", "event": "invalid_configuration", "message": "Invalid configuration: invalid literal for int() with base 10: '80a80'"}
+
+$ kubectl -n task-board describe pod task-board-7f54b47d55-kdbpc | grep -E 'State:|Reason:|Exit Code:|Restart Count:|PORT:'
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+    Restart Count:  0
+      PGPORT:  <set to the key 'DB_PORT' of config map 'task-board-config-7c6fd24dh2'>  Optional: false
+    State:          Waiting
+      Reason:       CrashLoopBackOff
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+    Restart Count:  4
+      PORT:         80a80
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Progressing
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:30080/readyz
+200
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:30080/api/tasks
+200
+
+$ git log -1 -p --format="%h %an %aI %s" origin/gitops
+f1adc17 SaathvikKSQ 2027-01-01T17:40:56+00:00 Block 7 scenario 2: set an invalid port
+
+diff --git a/task-board/deployment.yaml b/task-board/deployment.yaml
+index a263dd2..b110f6c 100644
+--- a/task-board/deployment.yaml
++++ b/task-board/deployment.yaml
+@@ -75,6 +75,8 @@ spec:
+             - configMapRef:
+                 name: task-board-config
+           env:
++            - name: PORT
++              value: "80a80"
+             - name: DB_PASSWORD
+               valueFrom:
+                 secretKeyRef: {name: task-board-db, key: app-password}
+
+
+# After the fix, captured 2027-01-01T17:52:27Z
+
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          16m
+task-board-58c6b4ddcb-58nsl   1/1     Running   0          6h12m
+task-board-58c6b4ddcb-6wcn7   1/1     Running   0          6h12m
+task-board-58c6b4ddcb-gzjbg   1/1     Running   0          6h12m
+
+NAME         SYNC     HEALTH    AUTOSYNC                        REVISION
+task-board   Synced   Healthy   map[prune:true selfHeal:true]   b2255d36264223a278729d190e940a7c8c35fe6e
+
+GET /healthcheck 200
+GET /readyz 200
+Task list is identical before and after
+
+# Timeline of state changes (UTC)
+17:41:01Z  argocd: Synced/Healthy 67bdc92a78d02da11ccd5e56e4fa06c0299048e7 -> OutOfSync/Healthy f1adc1744cfff4736fa3dd716648621a3c36a305
+17:41:05Z  argocd: OutOfSync/Healthy f1adc1744cfff4736fa3dd716648621a3c36a305 -> Synced/Progressing f1adc1744cfff4736fa3dd716648621a3c36a305
+17:41:12Z  pod task-board-7f54b47d55-kdbpc: 0/1 Running restarts=0 -> 0/1 Running restarts=1
+17:41:15Z  pod task-board-7f54b47d55-kdbpc: 0/1 Running restarts=1 -> 0/1 Error restarts=1
+17:41:19Z  pod task-board-7f54b47d55-kdbpc: 0/1 Error restarts=1 -> 0/1 CrashLoopBackOff restarts=1
+17:41:26Z  pod task-board-7f54b47d55-kdbpc: 0/1 CrashLoopBackOff restarts=1 -> 0/1 Running restarts=2
+17:41:32Z  pod task-board-7f54b47d55-kdbpc: 0/1 Running restarts=2 -> 0/1 CrashLoopBackOff restarts=2
+17:41:46Z  alert Excessive restarts: inactive -> pending
+17:41:56Z  pod task-board-7f54b47d55-kdbpc: 0/1 CrashLoopBackOff restarts=2 -> 0/1 Running restarts=3
+17:42:00Z  pod task-board-7f54b47d55-kdbpc: 0/1 Running restarts=3 -> 0/1 CrashLoopBackOff restarts=3
+17:42:44Z  alert Excessive restarts: pending -> firing
+17:42:48Z  pod task-board-7f54b47d55-kdbpc: 0/1 CrashLoopBackOff restarts=3 -> 0/1 Running restarts=4
+17:42:51Z  pod task-board-7f54b47d55-kdbpc: 0/1 Running restarts=4 -> 0/1 CrashLoopBackOff restarts=4
+17:43:40Z  argocd: Synced/Progressing f1adc1744cfff4736fa3dd716648621a3c36a305 -> Synced/Healthy b2255d36264223a278729d190e940a7c8c35fe6e
+17:43:40Z  pod task-board-7f54b47d55-kdbpc: 0/1 CrashLoopBackOff restarts=4 -> deleted
+17:51:45Z  alert Excessive restarts: firing -> inactive

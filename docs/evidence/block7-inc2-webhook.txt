@@ -1,0 +1,9 @@
+# Scenario 2: what the webhook receiver printed
+
+## Firing, captured 2027-01-01T17:43:02Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=5m
+{"status": "firing", "alert": "Excessive restarts", "severity": "warning", "summary": "task-board-7f54b47d55-kdbpc keeps restarting", "startsAt": "2027-01-01T17:42:40Z", "endsAt": "0001-01-01T00:00:00Z"}
+
+## Resolved, captured 2027-01-01T17:52:27Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=12m | grep resolved
+{"status": "resolved", "alert": "Excessive restarts", "severity": "warning", "summary": "task-board-7f54b47d55-kdbpc keeps restarting", "startsAt": "2027-01-01T17:42:40Z", "endsAt": "2027-01-01T17:51:40Z"}
