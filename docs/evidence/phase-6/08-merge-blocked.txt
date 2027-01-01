@@ -28,5 +28,5 @@ Checks on PR #11:
 PR #11: open, merged: False
 mergeable_state without login: unstable
 
-The repository owner, logged in, reported seeing "Merging is blocked" on the PR page.
-The API answer above does not show that, and there is no screenshot of it.
+The API answer above does not show the block. The screenshot of the PR page does:
+docs/evidence/Screenshot 2027-01-02 011523.png

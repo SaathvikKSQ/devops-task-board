@@ -19,15 +19,12 @@ Each item from the [assessment](ASSESSMENT.md), compared with the recorded evide
 ## Evidence
 
 **1. CI blocks failing code.** `main` accepts changes only through a pull request with all six
-checks green. PR #11 has a test that fails on purpose. The rule was active and the test check
-failed ([output](evidence/phase-6/08-merge-blocked.txt)), and the repository owner saw "Merging is
-blocked" on the page. There is no screenshot of that message.
-
-An earlier failing test, in PR #2, shows how a failed check looks
-([screenshot](evidence/Screenshot%202027-01-01%20143125.png)). It was taken before the rule existed
-and does not show the merge button. Lint, test, code, secret and image checks all fail on bad code
-([output](evidence/phase-1/11-gates-fail-on-bad-code.txt)). Pull requests up to #10 were merged
-without the rule ([output](evidence/phase-6/02-branch-protection.txt)).
+checks green. PR #11 has a test that fails on purpose: the failed check is marked "Required" and
+the merge button is disabled ([screenshot](evidence/Screenshot%202027-01-02%20011523.png),
+[output](evidence/phase-6/08-merge-blocked.txt)). Lint, test, code, secret and image checks all
+fail on bad code ([output](evidence/phase-1/11-gates-fail-on-bad-code.txt)). This rule was added
+late: pull requests up to #10 were merged without it
+([output](evidence/phase-6/02-branch-protection.txt)).
 
 **2 and 3. Image published and deployed.** PR #8 was merged at 18:59:05. The image was
 published, the tag was committed to `gitops`, and Argo CD deployed it at 19:00:29. The running
@@ -76,10 +73,9 @@ Limit: scripts 1 and 2 (K3s and Helm) were not part of this test. They built the
 
 ## What is missing
 
-**Would make the minimum items stronger**
+**Would make item 10 stronger**
 
-- Item 1: a screenshot of PR #11 with the "Merging is blocked" message.
-- Item 10: follow the README on a brand new server, including scripts 1 and 2.
+- Follow the README on a brand new server, including scripts 1 and 2.
 
 **Asked for elsewhere in the assessment**
 
