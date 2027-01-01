@@ -1,4 +1,4 @@
-# Upper limit for the whole namespace. Leaves room for 3 app replicas, one extra
+# Upper limit for the whole namespace. Leaves room for 5 app replicas, one extra
 # Pod during rolling updates, and the database.
 apiVersion: v1
 kind: ResourceQuota

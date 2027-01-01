@@ -67,7 +67,7 @@ spec:
           args:
             - -c
             - shared_buffers=64MB
-            # 4 app Pods (3 + 1 during updates) x 5 pooled connections = 20
+            # 6 app Pods (5 + 1 during updates) x 5 pooled connections = 30
             - -c
             - max_connections=40
           ports:

@@ -1,0 +1,26 @@
+# Adds app Pods when they are busy and removes them when it is quiet.
+# At most 5: each Pod opens up to 5 database connections, and the server has only 2 CPUs.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: task-board
+  labels:
+    app.kubernetes.io/name: task-board
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: task-board
+  minReplicas: 3
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: AverageValue
+          averageValue: 125m # half of the 250m limit, so Pods scale before they are slowed down
+  behavior:
+    scaleDown:
+      # Wait for 2 quiet minutes, so short breaks do not remove Pods.
+      stabilizationWindowSeconds: 120

@@ -9,7 +9,7 @@ metadata:
     kubernetes.io/description: >-
       Task board web UI and REST API. Tasks are stored in PostgreSQL.
 spec:
-  replicas: 3
+  # No "replicas" here: autoscaler.yaml sets the number. Otherwise Argo CD would undo it.
   revisionHistoryLimit: 3
   selector:
     matchLabels:
