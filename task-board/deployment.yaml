@@ -9,7 +9,7 @@ metadata:
     kubernetes.io/description: >-
       Task board web UI and REST API. Tasks are kept in each Pod's memory.
 spec:
-  replicas: 1
+  replicas: 3
   revisionHistoryLimit: 3
   selector:
     matchLabels:
