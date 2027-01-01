@@ -1,5 +1,4 @@
 
-import importlib.util
 import json
 import os
 import sys
@@ -8,31 +7,24 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
+import psycopg
 import pytest
 
 # --------------------------------------------------
 # Locate and import application
 # --------------------------------------------------
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
-
-app_path = os.path.abspath(
-    os.path.join(current_dir, "..", "devops-task-board", "app.py")
-)
-
-if not os.path.exists(app_path):
-    raise FileNotFoundError(
-        f"Could not find app.py at {app_path}"
+sys.path.insert(
+    0,
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "devops-task-board"
     )
-
-spec = importlib.util.spec_from_file_location(
-    "app_module",
-    app_path
 )
 
-app = importlib.util.module_from_spec(spec)
-sys.modules["app_module"] = app
-spec.loader.exec_module(app)
+import app  # noqa: E402 - needs the path set above
+from database import SCHEMA, TaskStore, settings_from_env  # noqa: E402
 
 Handler = app.Handler
 
@@ -73,35 +65,36 @@ def test_server():
 # Reset task data before each test
 # --------------------------------------------------
 
+@pytest.fixture(scope="session")
+def database():
+    """
+    A connection to the test database. Start one with
+    scripts/start-test-db.sh. Tests fail without it.
+    """
+
+    with psycopg.connect(
+        **settings_from_env(), autocommit=True
+    ) as conn:
+        yield conn
+
+
+@pytest.fixture(scope="session")
+def store(database):
+    task_store = TaskStore(settings_from_env())
+    yield task_store
+    task_store.close()
+
+
 @pytest.fixture(autouse=True)
-def reset_tasks():
+def reset_tasks(database, store, monkeypatch):
     """
-    Ensure tests are independent by restoring
-    the original application task state.
+    Ensure tests are independent by recreating the
+    table with its original three tasks.
     """
 
-    with app.LOCK:
-        app.TASKS.clear()
-
-        app.TASKS.extend([
-            {
-                "id": 1,
-                "title": "Build Docker image",
-                "done": True
-            },
-            {
-                "id": 2,
-                "title": "Deploy application to Kubernetes",
-                "done": False
-            },
-            {
-                "id": 3,
-                "title": "Configure Prometheus monitoring",
-                "done": False
-            }
-        ])
-
-        app.NEXT_ID = 4
+    database.execute("DROP TABLE IF EXISTS tasks")
+    database.execute(SCHEMA.read_bytes())
+    monkeypatch.setattr(app, "STORE", store)
 
 
 # --------------------------------------------------
@@ -817,3 +810,189 @@ def test_unknown_routes_for_writes(test_server, method, path):
     )
 
     assert status == 404
+
+
+@pytest.mark.parametrize(
+    "title", ["a\x00b", "\x00", "broken \ud800 unicode"]
+)
+def test_create_rejects_text_the_database_cannot_store(
+    test_server, title
+):
+
+    status, body, headers = make_request(
+        test_server,
+        "/api/tasks",
+        method="POST",
+        payload={"title": title}
+    )
+
+    assert status == 400
+
+
+def test_title_is_stored_exactly(test_server):
+
+    title = "Robert'); DROP TABLE tasks;-- \u2713 %s"
+
+    make_request(
+        test_server,
+        "/api/tasks",
+        method="POST",
+        payload={"title": title}
+    )
+
+    assert list_tasks(test_server)[-1]["title"] == title
+
+
+@pytest.mark.parametrize("task_id", ["0", "-1", "9" * 30])
+@pytest.mark.parametrize(
+    "method,payload", [("PATCH", {"done": True}), ("DELETE", None)]
+)
+def test_out_of_range_id_returns_404(
+    test_server, method, payload, task_id
+):
+
+    status, body, headers = make_request(
+        test_server,
+        f"/api/tasks/{task_id}",
+        method=method,
+        payload=payload
+    )
+
+    assert status == 404
+
+
+# ==================================================
+# DATABASE TESTS
+# ==================================================
+
+def test_two_replicas_share_tasks(store):
+
+    other = TaskStore(settings_from_env())
+
+    try:
+        created = store.create("Shared task")
+        assert created in other.list()
+
+        other.set_done(created["id"], True)
+        assert created["id"] in [
+            t["id"] for t in store.list() if t["done"]
+        ]
+    finally:
+        other.close()
+
+
+def test_replicas_starting_together_create_schema_once(database):
+
+    database.execute("DROP TABLE tasks")
+    stores = [TaskStore(settings_from_env()) for _ in range(4)]
+    errors = []
+
+    def start(task_store):
+        try:
+            task_store.check()
+        except Exception as error:
+            errors.append(error)
+
+    threads = [
+        threading.Thread(target=start, args=(s,)) for s in stores
+    ]
+
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert errors == []
+        assert len(stores[0].list()) == 3
+    finally:
+        for task_store in stores:
+            task_store.close()
+
+
+def test_deleted_tasks_do_not_return_after_restart(store):
+
+    for task in store.list():
+        store.delete(task["id"])
+
+    restarted = TaskStore(settings_from_env())
+
+    try:
+        assert restarted.list() == []
+    finally:
+        restarted.close()
+
+
+def test_recovers_after_connections_are_dropped(
+    test_server, database
+):
+
+    assert list_tasks(test_server)
+
+    database.execute(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+        " WHERE datname = current_database()"
+        " AND pid <> pg_backend_pid()"
+    )
+
+    assert len(list_tasks(test_server)) == 3
+
+
+@pytest.fixture
+def database_down(monkeypatch):
+    """Point the application at a port where nothing listens."""
+
+    down = TaskStore(
+        {**settings_from_env(), "host": "127.0.0.1", "port": "1"}
+    )
+    monkeypatch.setattr(app, "STORE", down)
+    yield
+    down.close()
+
+
+def test_health_when_database_is_down(test_server, database_down):
+
+    assert make_request(test_server, "/readyz")[0] == 503
+    assert make_request(test_server, "/healthcheck")[0] == 200
+    assert make_request(test_server, "/")[0] == 200
+
+
+@pytest.mark.parametrize(
+    "method,path,payload",
+    [
+        ("GET", "/api/tasks", None),
+        ("POST", "/api/tasks", {"title": "x"}),
+        ("PATCH", "/api/tasks/1", {"done": True}),
+        ("DELETE", "/api/tasks/1", None)
+    ]
+)
+def test_api_when_database_is_down(
+    test_server, database_down, method, path, payload
+):
+
+    status, body, headers = make_request(
+        test_server, path, method=method, payload=payload
+    )
+
+    assert status == 503
+    assert "database is unavailable" in json.loads(body)["error"]
+
+
+def test_unexpected_database_error_hides_details(
+    test_server, database
+):
+
+    database.execute("DROP TABLE tasks")
+
+    status, body, headers = make_request(test_server, "/api/tasks")
+
+    assert status == 500
+    assert json.loads(body) == {"error": "Internal server error"}
+
+
+def test_missing_settings_are_named(monkeypatch):
+
+    monkeypatch.delenv("DB_PASSWORD")
+
+    with pytest.raises(ValueError, match="DB_PASSWORD"):
+        settings_from_env()

@@ -1,6 +1,7 @@
 # Ignore everything, then allow only the app.
 *
 !devops-task-board/
+!requirements.txt
 **/__pycache__/
 **/*.pyc
 **/.env

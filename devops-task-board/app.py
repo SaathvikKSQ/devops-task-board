@@ -3,11 +3,14 @@ import json
 import logging
 import os
 import sys
-import threading
 from datetime import datetime, timezone
+from functools import wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+
+import psycopg
+from database import DatabaseUnavailable, TaskStore, settings_from_env
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,14 +23,46 @@ logger.setLevel(logging.INFO)
 
 ROOT = Path(__file__).resolve().parent
 
-TASKS = [
-    {'id': 1, 'title': 'Build Docker image', 'done': True},
-    {'id': 2, 'title': 'Deploy application to Kubernetes', 'done': False},
-    {'id': 3, 'title': 'Configure Prometheus monitoring', 'done': False},
-]
+# Set at startup.
+STORE = None
 
-LOCK = threading.Lock()
-NEXT_ID = 4
+
+def handle_database_errors(method):
+    """Answer with clear JSON instead of dropping the connection."""
+
+    @wraps(method)
+    def wrapper(self):
+        try:
+            return method(self)
+        except DatabaseUnavailable as error:
+            logger.error('Database unavailable: %s', error)
+            return self.respond(
+                503,
+                {
+                    'error': (
+                        'The database is unavailable. '
+                        'Please try again shortly.'
+                    )
+                }
+            )
+        except psycopg.Error:
+            logger.exception('Unexpected database error')
+            return self.respond(500, {'error': 'Internal server error'})
+
+    return wrapper
+
+
+def is_valid_title(title):
+    if not isinstance(title, str) or not 0 < len(title.strip()) <= 120:
+        return False
+
+    # PostgreSQL cannot store NUL characters or broken Unicode.
+    try:
+        title.encode('utf-8')
+    except UnicodeEncodeError:
+        return False
+
+    return '\x00' not in title
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -65,8 +100,14 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             return None
 
+    @handle_database_errors
     def do_GET(self):
         path = urlparse(self.path).path
+
+        # Only readiness depends on the database. If liveness did too,
+        # Kubernetes would restart healthy Pods during a database outage.
+        if path == '/readyz':
+            STORE.check()
 
         if path in ('/healthcheck', '/readyz'):
             return self.respond(
@@ -84,10 +125,7 @@ class Handler(BaseHTTPRequestHandler):
             )
 
         if path == '/api/tasks':
-            with LOCK:
-                tasks = [dict(t) for t in TASKS]
-
-            return self.respond(200, {'tasks': tasks})
+            return self.respond(200, {'tasks': STORE.list()})
 
         files = {
             '/': (
@@ -123,39 +161,27 @@ class Handler(BaseHTTPRequestHandler):
             content_type
         )
 
+    @handle_database_errors
     def do_POST(self):
-        global NEXT_ID
-
         if urlparse(self.path).path != '/api/tasks':
             return self.respond(404, {'error': 'Not found'})
 
         obj = self.read_json()
         title = obj.get('title') if obj else None
 
-        if (
-            not isinstance(title, str)
-            or not title.strip()
-            or len(title.strip()) > 120
-        ):
+        if not is_valid_title(title):
             return self.respond(
                 400,
                 {'error': 'Title must contain 1–120 characters'}
             )
 
-        with LOCK:
-            task = {
-                'id': NEXT_ID,
-                'title': title.strip(),
-                'done': False
-            }
-
-            NEXT_ID += 1
-            TASKS.append(task)
+        task = STORE.create(title.strip())
 
         logger.info('Created task id=%s', task['id'])
 
         return self.respond(201, task)
 
+    @handle_database_errors
     def do_PATCH(self):
         path = urlparse(self.path).path
 
@@ -175,14 +201,14 @@ class Handler(BaseHTTPRequestHandler):
                 {'error': 'done must be boolean'}
             )
 
-        with LOCK:
-            for task in TASKS:
-                if task['id'] == task_id:
-                    task['done'] = obj['done']
-                    return self.respond(200, dict(task))
+        task = STORE.set_done(task_id, obj['done'])
+
+        if task:
+            return self.respond(200, task)
 
         return self.respond(404, {'error': 'Task not found'})
 
+    @handle_database_errors
     def do_DELETE(self):
         path = urlparse(self.path).path
 
@@ -194,20 +220,21 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.respond(404, {'error': 'Not found'})
 
-        with LOCK:
-            for index, task in enumerate(TASKS):
-                if task['id'] == task_id:
-                    TASKS.pop(index)
-                    return self.respond(
-                        200,
-                        {'deleted': task_id}
-                    )
+        if STORE.delete(task_id):
+            return self.respond(200, {'deleted': task_id})
 
         return self.respond(404, {'error': 'Task not found'})
 
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', '8080'))
+    try:
+        port = int(os.environ.get('PORT', '8080'))
+        settings = settings_from_env()
+    except ValueError as error:
+        logger.critical('Invalid configuration: %s', error)
+        sys.exit(1)
+
+    STORE = TaskStore(settings)
 
     # B104: the app must listen on all interfaces to be reachable from outside
     # its container. Exposure is controlled by Docker and Kubernetes.
@@ -227,4 +254,5 @@ if __name__ == '__main__':
         pass
     finally:
         server.server_close()
+        STORE.close()
 
