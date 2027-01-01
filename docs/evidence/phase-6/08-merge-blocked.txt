@@ -1,0 +1,32 @@
+# PR #11 has a test that fails on purpose. Read from the public GitHub API, 2027-01-01T19:48:38Z
+
+Ruleset: secure-main - active since 2027-01-01T19:36:40.739Z
+Rules that apply to main:
+ - pull_request
+ - required_status_checks
+     required: Lint (Ruff)
+     required: Unit tests (pytest)
+     required: Code scan (Bandit)
+     required: Dependency scan (pip-audit)
+     required: Secret scan (Gitleaks)
+     required: Image build, scan and API tests
+
+Checks on PR #11:
+ - success - Image build, scan and API tests
+ - success - Dependency scan (pip-audit)
+ - success - Secret scan (Gitleaks)
+ - failure - Unit tests (pytest)
+ - success - Lint (Ruff)
+ - success - Code scan (Bandit)
+ - success - Code scan (Bandit)
+ - success - Image build, scan and API tests
+ - success - Dependency scan (pip-audit)
+ - success - Secret scan (Gitleaks)
+ - failure - Unit tests (pytest)
+ - success - Lint (Ruff)
+
+PR #11: open, merged: False
+mergeable_state without login: unstable
+
+The repository owner, logged in, reported seeing "Merging is blocked" on the PR page.
+The API answer above does not show that, and there is no screenshot of it.
