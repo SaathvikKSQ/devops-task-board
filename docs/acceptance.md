@@ -29,6 +29,10 @@ published, the tag was committed to `gitops`, and Argo CD deployed it at 19:00:2
 Pods use the image tagged with the merge commit
 ([output](evidence/phase-6/01-release-from-pr-8.txt)).
 
+PR #9 released a visible change, a progress bar ([screenshot](evidence/phase-6/07-progress-bar-live.png)).
+During the rollout 280 requests succeeded and none failed, and the tasks stayed the same
+([output](evidence/phase-6/06-visible-ui-release.txt)).
+
 **4 and 5. Shared data that survives restarts.** A new task was visible through all three
 Pods. After a rolling restart the tasks were the same, with 396 requests succeeding and none
 failing. They also survived deleting the database Pod
@@ -82,7 +86,6 @@ Limit: scripts 1 and 2 (K3s and Helm) were not part of this test. They built the
 |---|---|
 | 2.1 | Recorded proof that Argo CD undoes a manual replica change. It is switched on. The autoscaler now controls the replica count, so test it with another field |
 | 2.3 | Recorded proof of denied RBAC access and of the ResourceQuota limit. Blocked database traffic is [recorded](evidence/phase-3/postgresql-live/validation.txt) |
-| 3.4 | A release with a visible UI change. The `demo/progress-bar` branch is ready for it |
 | 4.5 | "High API error rate" has never been triggered on purpose. Three alerts are required, so this is extra |
 | 6 | Two of the five incidents: NetworkPolicy failure and high latency |
 

@@ -121,8 +121,8 @@ kubectl -n monitoring logs deploy/alert-receiver
 ## Change the app
 
 1. Create a branch, commit, push, and open a pull request. Six checks run.
-2. Merge it. About 90 seconds later the new version is running
-   ([example](docs/evidence/phase-6/01-release-from-pr-8.txt)).
+2. Merge it. Within about 3 minutes the new version is running
+   ([example](docs/evidence/phase-6/06-visible-ui-release.txt)).
 3. To roll back, run `git revert` on the "Deploy image" commit in the `gitops` branch and push.
 
 Run the same checks locally (Python 3.14 in a virtual environment, and Docker):
