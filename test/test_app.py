@@ -817,3 +817,11 @@ def test_unknown_routes_for_writes(test_server, method, path):
     )
 
     assert status == 404
+
+
+def test_deliberate_failure_to_prove_merge_is_blocked(test_server):
+
+    status, body, headers = make_request(test_server, "/healthcheck")
+
+    # Wrong on purpose: the real answer is 200.
+    assert status == 500
