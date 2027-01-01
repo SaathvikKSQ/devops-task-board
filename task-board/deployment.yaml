@@ -9,7 +9,7 @@ metadata:
     kubernetes.io/description: >-
       Task board web UI and REST API. Tasks are stored in PostgreSQL.
 spec:
-  replicas: 3
+  replicas: 1
   revisionHistoryLimit: 3
   selector:
     matchLabels:
