@@ -1,0 +1,42 @@
+# The project limits what this Application may do: one repository, one
+# namespace, and no cluster-wide objects except that namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: task-board
+  namespace: argocd
+spec:
+  description: DevOps Task Board
+  sourceRepos:
+    - https://github.com/SaathvikKSQ/devops-task-board.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: task-board
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: task-board
+  namespace: argocd
+spec:
+  project: task-board
+  source:
+    repoURL: https://github.com/SaathvikKSQ/devops-task-board.git
+    targetRevision: gitops
+    path: task-board
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: task-board
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m

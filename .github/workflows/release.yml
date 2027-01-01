@@ -45,3 +45,40 @@ jobs:
         run: |
           docker push "$IMAGE"
           echo "Published \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+
+  update-gitops:
+    name: Update the gitops branch
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # commit the new image tag to the gitops branch
+    # One update at a time. If several wait, GitHub keeps only the newest.
+    concurrency:
+      group: update-gitops
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gitops
+          fetch-depth: 0 # full history, needed to compare release order
+      - name: Commit the new image tag
+        run: |
+          file=task-board/kustomization.yaml
+          current="$(sed -nE 's/^ *newTag: "?([0-9a-f]{40})"?$/\1/p' "$file")"
+          if [ -z "$current" ]; then
+            echo "::error::No image tag found in $file"
+            exit 1
+          fi
+
+          # A slow or re-run old release must not replace a newer one.
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$current"; then
+            echo "This release, or a newer one, is already deployed. Nothing to do."
+            exit 0
+          fi
+
+          sed -i -E "s/^( *newTag: ).*/\1\"$GITHUB_SHA\"/" "$file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Deploy image $GITHUB_SHA" -- "$file"
+          git push origin HEAD:gitops

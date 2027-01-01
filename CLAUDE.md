@@ -19,7 +19,12 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
 - `devops-task-board/`: the app (`app.py`) and its frontend
 - `test/test_app.py`: unit tests. `test/api/`: tests against a running container
 - `scripts/scan-image.sh`: Trivy scan, used by CI and locally
-- `.github/workflows/`: `pr.yml` (checks) and `release.yml` (publish to GHCR)
+- `.github/workflows/`: `pr.yml` (checks) and `release.yml` (publish to GHCR, then
+  commit the new image tag to the `gitops` branch)
+- `scripts/cluster/`: install K3s, Helm and Argo CD. Guide: `docs/kubernetes.md`
+- `argocd/`: Argo CD Helm values and the Application
+- `gitops` branch: Kubernetes manifests in `task-board/`. Argo CD deploys this branch.
+  Change the cluster through Git, not `kubectl edit`.
 
 ## Commands
 
