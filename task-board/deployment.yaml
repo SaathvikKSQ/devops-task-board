@@ -93,7 +93,7 @@ spec:
             failureThreshold: 30
           readinessProbe:
             # Fails when the database cannot be reached.
-            httpGet: {path: /readyz, port: http}
+            httpGet: {path: /ready, port: http}
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 2
