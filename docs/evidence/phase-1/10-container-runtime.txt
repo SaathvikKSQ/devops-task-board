@@ -1,0 +1,34 @@
++ curl -s -w \nHTTP %{http_code}\n localhost:8080/healthcheck
+{"status": "healthy", "timestamp": "2027-01-01T08:53:38.816994+00:00"}
+HTTP 200
++ curl -s -w \nHTTP %{http_code}\n -X POST -H Content-Type: application/json -d {"title":"Created via API"} localhost:8080/api/tasks
+{"id": 5, "title": "Created via API", "done": false}
+HTTP 201
++ curl -s localhost:8080/api/tasks
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": false}, {"id": 3, "title": "Configure Prometheus monitoring", "done": false}, {"id": 5, "title": "Created via API", "done": false}]}+ echo
+
++ docker exec task-board id
+uid=10001 gid=10001 groups=10001
++ docker exec task-board sh -c touch /app/x
+touch: /app/x: Permission denied
++ echo write to /app denied (expected)
+write to /app denied (expected)
++ docker exec task-board find /app -type f
+/app/static/images/logo.svg
+/app/static/images/empty-state.svg
+/app/static/app.js
+/app/static/styles.css
+/app/index.html
+/app/app.py
++ docker image ls devops-task-board:v1
+IMAGE                  ID             DISK USAGE   CONTENT SIZE   EXTRA
+devops-task-board:v1   d91da0dc4e74         80MB         20.3MB   U    
++ docker logs --tail 4 task-board
+2027-01-01 08:53:38,817 INFO 172.17.0.1 "GET /healthcheck HTTP/1.1" 200 -
+2027-01-01 08:53:38,822 INFO Created task id=5
+2027-01-01 08:53:38,822 INFO 172.17.0.1 "POST /api/tasks HTTP/1.1" 201 -
+2027-01-01 08:53:38,827 INFO 172.17.0.1 "GET /api/tasks HTTP/1.1" 200 -
+$ docker stop task-board
+task-board
+0.15s
+exit code 0

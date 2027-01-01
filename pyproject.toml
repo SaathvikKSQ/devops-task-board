@@ -1,0 +1,10 @@
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+
+[tool.pytest.ini_options]
+# Plain `pytest` runs the unit tests. Container tests are run with `pytest test/api`.
+testpaths = ["test/test_app.py"]
+addopts = "-p no:cacheprovider"

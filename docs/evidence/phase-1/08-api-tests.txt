@@ -1,0 +1,23 @@
+$ docker exec -e BASE_URL=http://localhost:8080 tb-dev pytest -v test/api
+============================= test session starts ==============================
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.14
+rootdir: /src
+configfile: pyproject.toml
+plugins: platformdirs-4.16.0
+collecting ... collected 12 items
+
+test/api/test_container.py::test_health_endpoints[/healthcheck-healthy] PASSED [  8%]
+test/api/test_container.py::test_health_endpoints[/readyz-ready] PASSED  [ 16%]
+test/api/test_container.py::test_frontend_is_served[/-<title>DevOps Task Board</title>] PASSED [ 25%]
+test/api/test_container.py::test_frontend_is_served[/static/app.js-loadTasks] PASSED [ 33%]
+test/api/test_container.py::test_frontend_is_served[/static/styles.css-{] PASSED [ 41%]
+test/api/test_container.py::test_frontend_is_served[/static/images/logo.svg-<svg] PASSED [ 50%]
+test/api/test_container.py::test_frontend_is_served[/static/images/empty-state.svg-<svg] PASSED [ 58%]
+test/api/test_container.py::test_task_lifecycle PASSED                   [ 66%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload0] PASSED [ 75%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload1] PASSED [ 83%]
+test/api/test_container.py::test_invalid_task_is_rejected[payload2] PASSED [ 91%]
+test/api/test_container.py::test_missing_task_returns_404 PASSED         [100%]
+
+============================== 12 passed in 0.22s ==============================
+exit code: 0

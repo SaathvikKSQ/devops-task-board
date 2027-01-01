@@ -1,0 +1,3 @@
+$ docker exec tb-dev pip-audit --require-hashes --disable-pip -r requirements-dev.txt
+No known vulnerabilities found
+exit code: 0
