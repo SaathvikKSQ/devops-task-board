@@ -15,6 +15,7 @@ resources:
   - postgres.yaml
   - deployment.yaml
   - service.yaml
+  - service-monitor.yaml
 
 # The generated name contains a hash of the values, so changing a setting
 # automatically starts a rolling update.

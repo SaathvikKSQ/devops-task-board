@@ -1,0 +1,15 @@
+# Tells Prometheus to read /metrics from every app Pod.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: task-board
+  labels:
+    app.kubernetes.io/name: task-board
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: task-board
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
