@@ -33,7 +33,7 @@ Dashboards, alerts and data sources come from Git. Changes made in the web page 
 | Dashboard | Shows |
 |---|---|
 | Task Board: Infrastructure | Server CPU, memory, disk. Pods, restarts, CPU and memory per Pod. PostgreSQL |
-| Task Board: Application | Request rate, errors, latency, traffic per Pod, task changes, log search |
+| Task Board: Application | SLOs and error budget, request rate, errors, latency, traffic per Pod, task changes, log search |
 
 ## Metrics from the app
 

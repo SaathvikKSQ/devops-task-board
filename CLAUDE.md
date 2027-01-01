@@ -20,6 +20,7 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
   (metrics, JSON logs), `schema.sql`, frontend
 - `test/test_app.py`: unit tests, need PostgreSQL. `test/api/`: tests against a running
   container, started by `scripts/test-container.sh`
+- `test/load/`: k6 load test, run on the server with `python test/load/run.py NAME`. Results: `docs/performance.md`
 - `scripts/scan-image.sh`: Trivy scan, used by CI and locally
 - `.github/workflows/`: `pr.yml` (checks) and `release.yml` (publish to GHCR, then
   commit the new image tag to the `gitops` branch)

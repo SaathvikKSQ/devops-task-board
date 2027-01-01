@@ -1,0 +1,25 @@
+# Autoscaler during and after 100 seconds of load (10 users). Only changes are listed. Times in UTC.
+# targets = CPU per Pod / wanted CPU per Pod
+18:21:36 targets=1m/125m replicas=3 ready=3
+18:21:46 LOAD STARTS
+18:22:10 targets=127m/125m replicas=3 ready=3
+18:22:24 targets=198m/125m replicas=3 ready=3
+18:22:38 targets=198m/125m replicas=3 ready=5
+18:22:42 targets=179m/125m replicas=5 ready=5
+18:22:56 targets=135m/125m replicas=5 ready=5
+18:23:10 targets=113m/125m replicas=5 ready=5
+18:23:26 LOAD ENDS (k6 exit code 0)
+18:23:27 targets=120m/125m replicas=5 ready=5
+18:23:40 targets=116m/125m replicas=5 ready=5
+18:23:56 targets=15m/125m replicas=5 ready=5
+18:24:12 targets=1m/125m replicas=5 ready=5
+18:25:42 targets=1m/125m replicas=5 ready=3
+18:25:55 targets=1m/125m replicas=3 ready=3
+
+$ kubectl -n task-board describe hpa task-board   (events)
+Events:
+  Type    Reason             Age    From                       Message
+  ----    ------             ----   ----                       -------
+  Normal  SuccessfulRescale  6m31s  horizontal-pod-autoscaler  New size: 3; reason: Current number of replicas below Spec.MinReplicas
+  Normal  SuccessfulRescale  3m31s  horizontal-pod-autoscaler  New size: 5; reason: cpu resource above target
+  Normal  SuccessfulRescale  16s    horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
