@@ -205,6 +205,26 @@ button:hover {
   background: #8295ff;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filters button {
+  padding: 8px 14px;
+  background: #2a3655;
+  font-size: 13px;
+}
+
+.filters button:hover {
+  background: #3a4a72;
+}
+
+.filters button[aria-pressed="true"] {
+  background: #687ff2;
+}
+
 .task-list {
   margin-top: 14px;
 }

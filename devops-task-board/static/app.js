@@ -1,6 +1,8 @@
 
 const list = document.getElementById('task-list');
 const message = document.getElementById('message');
+const filters = document.querySelectorAll('[data-filter]');
+let filter = 'all';
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -43,17 +45,22 @@ async function loadTasks() {
 
     list.replaceChildren();
 
-    if (!tasks.length) {
+    const visible = tasks.filter(t =>
+      filter === 'all' || t.done === (filter === 'completed')
+    );
+
+    if (!visible.length) {
       const empty = document.createElement('p');
 
       empty.className = 'empty';
-      empty.textContent =
-        'No tasks yet. Add your first task above!';
+      empty.textContent = tasks.length
+        ? 'No tasks match this filter.'
+        : 'No tasks yet. Add your first task above!';
 
       list.append(empty);
     }
 
-    for (const task of tasks) {
+    for (const task of visible) {
       const row = document.createElement('div');
 
       row.className =
@@ -147,6 +154,18 @@ document.getElementById('task-form')
       await loadTasks();
     });
   });
+
+for (const button of filters) {
+  button.addEventListener('click', () => {
+    filter = button.dataset.filter;
+
+    for (const other of filters) {
+      other.setAttribute('aria-pressed', other === button);
+    }
+
+    loadTasks();
+  });
+}
 
 loadTasks();
 
