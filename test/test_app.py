@@ -1197,3 +1197,10 @@ def test_exceptions_stay_on_one_json_line():
 
     assert "\n" not in text
     assert "RuntimeError" in json.loads(text)["exception"]
+
+
+def test_deliberate_failure_to_prove_merge_is_blocked(test_server):
+    status, _, _ = make_request(test_server, "/healthcheck")
+
+    # Wrong on purpose: the real answer is 200. Do not merge.
+    assert status == 500
