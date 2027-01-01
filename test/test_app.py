@@ -10,7 +10,6 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-
 # --------------------------------------------------
 # Locate and import application
 # --------------------------------------------------

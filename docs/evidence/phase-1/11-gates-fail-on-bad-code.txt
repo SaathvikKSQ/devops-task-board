@@ -1,0 +1,58 @@
+Bad code was added to a throwaway copy. Every check below must FAIL.
+
+$ ruff check .
+824 |     assert False
+    |            ^^^^^
+help: Replace `assert False`
+    |
+823 | def test_broken():
+    -     assert False
+824 +     raise AssertionError()
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 4 errors.
+[*] 2 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).
+exit code: 1
+
+$ pytest -q
+..........................................................F              [100%]
+=================================== FAILURES ===================================
+_________________________________ test_broken __________________________________
+
+    def test_broken():
+>       assert False
+E       assert False
+
+test/test_app.py:824: AssertionError
+=========================== short test summary info ============================
+FAILED test/test_app.py::test_broken - assert False
+1 failed, 58 passed in 0.73s
+exit code: 1
+
+$ bandit -q -r devops-task-board
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 3
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 3
+Files skipped (0):
+exit code: 1
+
+$ gitleaks git . --redact
+8:53AM INF Unknown SCM platform. Use --platform to include links in findings. host=
+8:53AM INF 3 commits scanned.
+8:53AM INF scanned ~125821 bytes (125.82 KB) in 107ms
+8:53AM WRN leaks found: 1
+exit code: 1
+
+$ scripts/scan-image.sh python:3.14.11-slim-trixie
+Total: 54 (HIGH: 54, CRITICAL: 0)
+Total: 1 (HIGH: 1, CRITICAL: 0)
+exit code: 1
