@@ -16,12 +16,13 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
 
 ## Layout
 
-- `devops-task-board/`: the app (`app.py`) and its frontend
-- `test/test_app.py`: unit tests. `test/api/`: tests against a running container
+- `devops-task-board/`: `app.py` (HTTP), `database.py` (PostgreSQL), `schema.sql`, frontend
+- `test/test_app.py`: unit tests, need PostgreSQL. `test/api/`: tests against a running
+  container, started by `scripts/test-container.sh`
 - `scripts/scan-image.sh`: Trivy scan, used by CI and locally
 - `.github/workflows/`: `pr.yml` (checks) and `release.yml` (publish to GHCR, then
   commit the new image tag to the `gitops` branch)
-- `scripts/cluster/`: install K3s, Helm and Argo CD. Guide: `docs/kubernetes.md`
+- `scripts/cluster/`: install K3s, Helm and Argo CD, create the database Secret. Guide: `docs/kubernetes.md`
 - `argocd/`: Argo CD Helm values and the Application
 - `gitops` branch: Kubernetes manifests in `task-board/`. Argo CD deploys this branch.
   Change the cluster through Git, not `kubectl edit`.
@@ -29,12 +30,18 @@ assessment in `docs/ASSESSMENT.md`. Goal: the "Minimum acceptance criteria" in 3
 ## Commands
 
 ```bash
-pip install --require-hashes -r requirements-dev.txt   # Python 3.14, in a venv
+# Python 3.14, in a venv
+pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+export $(scripts/start-test-db.sh)   # throwaway PostgreSQL with a random password
 ruff check . && pytest && bandit -r devops-task-board
 docker build -t devops-task-board:dev . && scripts/scan-image.sh devops-task-board:dev
-docker run -d --name task-board -p 8080:8080 devops-task-board:dev
-BASE_URL=http://localhost:8080 pytest test/api
+scripts/test-container.sh devops-task-board:dev   # API, restart and outage tests
 ```
 
-After editing `requirements-dev.in`, regenerate the lock file:
-`uv pip compile --universal --python-version 3.14 --generate-hashes requirements-dev.in -o requirements-dev.txt`
+After editing a `requirements*.in` file, regenerate the lock files:
+
+```bash
+opts="--universal --python-version 3.14 --generate-hashes"
+uv pip compile $opts requirements.in -o requirements.txt
+uv pip compile $opts -c requirements.txt requirements-dev.in -o requirements-dev.txt
+```

@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test tools
-        run: pip install --require-hashes -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - name: Ruff
         run: ruff check .
 
@@ -42,7 +42,13 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test tools
-        run: pip install --require-hashes -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - name: Start PostgreSQL
+        # The password is random and disappears with the runner.
+        run: |
+          settings="$(scripts/start-test-db.sh)"
+          echo "::add-mask::$(sed -n 's/^DB_PASSWORD=//p' <<<"$settings")"
+          echo "$settings" >> "$GITHUB_ENV"
       - name: pytest
         run: pytest -v
 
@@ -58,7 +64,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test tools
-        run: pip install --require-hashes -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - name: Bandit
         run: bandit -r devops-task-board
 
@@ -74,9 +80,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test tools
-        run: pip install --require-hashes -r requirements-dev.txt
+        run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
       - name: pip-audit
-        run: pip-audit --require-hashes --disable-pip -r requirements-dev.txt
+        run: pip-audit --require-hashes --disable-pip -r requirements.txt -r requirements-dev.txt
 
   secret-scan:
     name: Secret scan (Gitleaks)
@@ -116,16 +122,6 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test tools
-        run: pip install --require-hashes -r requirements-dev.txt
-      - name: Start container
-        run: |
-          docker run -d --name task-board -p 8080:8080 devops-task-board:pr
-          curl --fail --silent --show-error --retry 15 --retry-delay 1 \
-            --retry-all-errors http://localhost:8080/readyz
-      - name: API tests on the running container
-        env:
-          BASE_URL: http://localhost:8080
-        run: pytest -v test/api
-      - name: Container logs
-        if: ${{ failure() }}
-        run: docker logs task-board
+        run: pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - name: API, restart and database outage tests on the running container
+        run: scripts/test-container.sh devops-task-board:pr
