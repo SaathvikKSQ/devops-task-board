@@ -18,7 +18,7 @@ import pytest
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
 app_path = os.path.abspath(
-    os.path.join(current_dir, "..", "app", "app.py")
+    os.path.join(current_dir, "..", "devops-task-board", "app.py")
 )
 
 if not os.path.exists(app_path):
@@ -656,3 +656,165 @@ def test_logging_configuration():
         app.logging.INFO
     )
 
+
+
+# ==================================================
+# ADDITIONAL BEHAVIOUR TESTS
+# ==================================================
+
+def send_raw(base_url, path, method, data):
+    """Send a body exactly as given, even if it is not valid JSON."""
+
+    request = urllib.request.Request(
+        f"{base_url}{path}",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method=method
+    )
+
+    try:
+        response = urllib.request.urlopen(request, timeout=5)
+    except urllib.error.HTTPError as error:
+        response = error
+
+    with response:
+        return response.status, json.loads(response.read())
+
+
+def list_tasks(base_url):
+    return json.loads(make_request(base_url, "/api/tasks")[1])["tasks"]
+
+
+def test_listed_tasks_have_expected_fields(test_server):
+
+    for task in list_tasks(test_server):
+        assert set(task) == {"id", "title", "done"}
+        assert isinstance(task["id"], int)
+        assert isinstance(task["title"], str)
+        assert isinstance(task["done"], bool)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"not json",
+        b"\xff\xfe",
+        b"[]",
+        b'"text"',
+        b'{"title": 123}',
+        b'{"title": null}',
+        b""
+    ]
+)
+def test_create_rejects_bad_body(test_server, body):
+
+    status, data = send_raw(
+        test_server, "/api/tasks", "POST", body
+    )
+
+    assert status == 400
+    assert "error" in data
+    assert len(list_tasks(test_server)) == 3
+
+
+def test_create_rejects_body_over_4096_bytes(test_server):
+
+    # The title itself is valid, so only the size can cause the rejection.
+    body = json.dumps(
+        {"title": "ok", "padding": "x" * 4096}
+    ).encode()
+
+    status, data = send_raw(
+        test_server, "/api/tasks", "POST", body
+    )
+
+    assert status == 400
+
+
+def test_create_accepts_120_character_title(test_server):
+
+    status, body, headers = make_request(
+        test_server,
+        "/api/tasks",
+        method="POST",
+        payload={"title": "A" * 120}
+    )
+
+    assert status == 201
+
+
+def test_completed_task_is_saved(test_server):
+
+    make_request(
+        test_server,
+        "/api/tasks/2",
+        method="PATCH",
+        payload={"done": True}
+    )
+
+    tasks = {t["id"]: t for t in list_tasks(test_server)}
+
+    assert tasks[2]["done"] is True
+
+
+@pytest.mark.parametrize(
+    "body", [b"not json", b"{}", b'{"done": 1}', b'{"done": null}']
+)
+def test_update_rejects_bad_body(test_server, body):
+
+    status, data = send_raw(
+        test_server, "/api/tasks/2", "PATCH", body
+    )
+
+    assert status == 400
+    assert "error" in data
+
+
+def test_deleted_task_is_gone(test_server):
+
+    make_request(test_server, "/api/tasks/2", method="DELETE")
+
+    assert 2 not in [t["id"] for t in list_tasks(test_server)]
+
+    status, body, headers = make_request(
+        test_server, "/api/tasks/2", method="DELETE"
+    )
+
+    assert status == 404
+
+
+@pytest.mark.parametrize(
+    "method,path,payload",
+    [
+        ("PATCH", "/api/tasks/999", {"done": True}),
+        ("DELETE", "/api/tasks/999", None)
+    ]
+)
+def test_missing_task_has_error_message(
+    test_server, method, path, payload
+):
+
+    status, body, headers = make_request(
+        test_server, path, method=method, payload=payload
+    )
+
+    assert status == 404
+    assert json.loads(body) == {"error": "Task not found"}
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("POST", "/api/unknown"),
+        ("PATCH", "/api/unknown"),
+        ("PATCH", "/api/tasks/invalid"),
+        ("DELETE", "/api/unknown")
+    ]
+)
+def test_unknown_routes_for_writes(test_server, method, path):
+
+    status, body, headers = make_request(
+        test_server, path, method=method, payload={"done": True}
+    )
+
+    assert status == 404

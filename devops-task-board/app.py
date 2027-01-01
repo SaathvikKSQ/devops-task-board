@@ -16,6 +16,7 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger('devops-task-board')
+logger.setLevel(logging.INFO)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -208,8 +209,10 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', '8080'))
 
+    # B104: the app must listen on all interfaces to be reachable from outside
+    # its container. Exposure is controlled by Docker and Kubernetes.
     server = ThreadingHTTPServer(
-        ('0.0.0.0', port),
+        ('0.0.0.0', port),  # nosec B104
         Handler
     )
 
