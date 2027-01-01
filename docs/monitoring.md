@@ -62,7 +62,7 @@ Search in Grafana under **Explore**, data source **Loki**:
 | One replica | `{namespace="task-board", pod="<pod name>"}` |
 | Errors only | `{namespace="task-board", level="ERROR"}` |
 | Failed requests | `{app="task-board"} \| json \| status >= 400` |
-| Kubernetes events | `{job="loki.source.kubernetes_events.events"}` |
+| Kubernetes events | `{job="loki.source.kubernetes_events"}` |
 
 ## Alerts
 
