@@ -75,8 +75,6 @@ spec:
             - configMapRef:
                 name: task-board-config
           env:
-            - name: PORT
-              value: "80a80"
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef: {name: task-board-db, key: app-password}
