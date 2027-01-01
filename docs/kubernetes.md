@@ -17,10 +17,13 @@ and each script is safe to run again.
 scripts/cluster/1-install-k3s.sh
 source ~/.bashrc
 scripts/cluster/2-install-helm.sh
+scripts/cluster/5-install-monitoring.sh  # see docs/monitoring.md
 scripts/cluster/3-install-argocd.sh
 scripts/cluster/4-create-db-secret.sh   # the database waits until this exists
-scripts/cluster/5-install-monitoring.sh  # see docs/monitoring.md
 ```
+
+Monitoring comes before Argo CD because the app's manifests contain a `ServiceMonitor`.
+Until monitoring has installed that type, Argo CD deploys nothing.
 
 The `gitops` branch must exist first, because Argo CD deploys from it.
 

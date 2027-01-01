@@ -1,0 +1,22 @@
+# The old documented order (3, 4, then 5) on an empty cluster: the app is never deployed.
+
+### 19:04:05 scripts/cluster/3-install-argocd.sh
+appproject.argoproj.io/task-board created
+application.argoproj.io/task-board created
+NAME                                 READY   STATUS      RESTARTS   AGE
+argocd-application-controller-0      1/1     Running     0          18s
+argocd-redis-b79d88675-9g7v2         1/1     Running     0          21s
+argocd-redis-secret-init-szc8b       0/1     Completed   0          50s
+argocd-repo-server-c68547584-22g7m   1/1     Running     0          21s
+argocd-server-7fb9f5c5c6-vjbs2       1/1     Running     0          21s
+
+### 19:05:01 scripts/cluster/4-create-db-secret.sh
+namespace/task-board created
+secret/task-board-db created
+
+### 19:06:03 Is the app running after 1 minute?
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   OutOfSync     Healthy
+No resources found in task-board namespace.
+Running: one or more synchronization tasks are not valid: failed to discover server resources for group version monitoring.coreos.com/v1: the server could not find the requested resource. Retrying attempt #2 at 2027-01-01T19:05:59Z.
+ServiceMonitor SyncFailed The Kubernetes API could not find monitoring.coreos.com/ServiceMonitor for requested resource task-board/task-board. Make sure the "ServiceMonitor" CRD is installed on the destination cluster.

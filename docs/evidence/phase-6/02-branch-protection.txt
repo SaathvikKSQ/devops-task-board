@@ -1,0 +1,27 @@
+# Is main protected? Read from the public GitHub API on 2027-01-01T19:07:17Z
+
+## Protection of main
+{
+ "protected": false,
+ "protection": {
+  "enabled": false,
+  "required_status_checks": {
+   "enforcement_level": "off",
+   "contexts": [],
+   "checks": []
+  }
+ }
+}
+## Rules that apply to main (empty list = none)
+[]
+## Rules that apply to gitops
+['non_fast_forward', 'deletion']
+
+## PR #2, run on the commit with a failing test (53116399789)
+success - Image build, scan and API tests
+success - Dependency scan (pip-audit)
+success - Lint (Ruff)
+failure - Unit tests (pytest)
+success - Secret scan (Gitleaks)
+success - Code scan (Bandit)
+PR #2 was merged at 09:07:17Z, after commit 148944b removed the failing test and all checks passed.
