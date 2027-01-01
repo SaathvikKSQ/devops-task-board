@@ -1,0 +1,78 @@
+$ kubectl get nodes -o wide
+NAME              STATUS   ROLES           AGE    VERSION        INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+ip-172-31-44-88   Ready    control-plane   4m4s   v1.37.4+k3s1   172.31.44.88   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.8-k3s1
+
+$ helm version --short
+v4.3.3+gcd79a89
+
+$ helm list -n argocd
+NAME  	NAMESPACE	REVISION	UPDATED                                	STATUS  	CHART          	APP VERSION
+argocd	argocd   	1       	2027-01-01 09:12:00.483806066 +0000 UTC	deployed	argo-cd-10.21.2	v3.6.7     
+
+$ kubectl -n argocd get app task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
+
+$ kubectl -n task-board get all,ingress,networkpolicy,resourcequota,limitrange,serviceaccount,role,rolebinding,configmap
+NAME                             READY   STATUS    RESTARTS   AGE
+pod/task-board-947ffc75b-fgptj   1/1     Running   0          2m8s
+pod/task-board-947ffc75b-v9rpb   1/1     Running   0          2m8s
+
+NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+service/task-board   ClusterIP   10.43.119.174   <none>        80/TCP    2m8s
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/task-board   2/2     2            2           2m8s
+
+NAME                                   DESIRED   CURRENT   READY   AGE
+replicaset.apps/task-board-947ffc75b   2         2         2       2m8s
+
+NAME                                   CLASS     HOSTS   ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/task-board   traefik   *       127.0.0.1   80      2m8s
+
+NAME                                                       POD-SELECTOR                        AGE
+networkpolicy.networking.k8s.io/allow-ingress-controller   app.kubernetes.io/name=task-board   2m9s
+networkpolicy.networking.k8s.io/default-deny               <none>                              2m9s
+
+NAME                       REQUEST                                                        LIMIT                                          AGE
+resourcequota/task-board   pods: 2/10, requests.cpu: 100m/1, requests.memory: 128Mi/1Gi   limits.cpu: 500m/3, limits.memory: 256Mi/2Gi   2m9s
+
+NAME                    CREATED AT
+limitrange/task-board   2027-01-01T09:12:37Z
+
+NAME                        AGE
+serviceaccount/default      2m9s
+serviceaccount/task-board   2m8s
+
+NAME                                               CREATED AT
+role.rbac.authorization.k8s.io/task-board-viewer   2027-01-01T09:12:37Z
+
+NAME                                                       ROLE                     AGE
+rolebinding.rbac.authorization.k8s.io/task-board-viewers   Role/task-board-viewer   2m8s
+
+NAME                                     DATA   AGE
+configmap/kube-root-ca.crt               1      2m9s
+configmap/task-board-config-td2thftdb5   1      2m8s
+
+$ kubectl top pods -A
+NAMESPACE     NAME                                     CPU(cores)   MEMORY(bytes)   
+argocd        argocd-application-controller-0          12m          163Mi           
+argocd        argocd-redis-b79d88675-bq6zj             2m           5Mi             
+argocd        argocd-repo-server-c68547584-hz5xf       3m           47Mi            
+argocd        argocd-server-7fb9f5c5c6-v4qpq           2m           47Mi            
+kube-system   coredns-b665f9f77-g7dts                  1m           11Mi            
+kube-system   local-path-provisioner-6bdf7ff66-8zksm   2m           6Mi             
+kube-system   metrics-server-7ff696777f-gb758          3m           18Mi            
+kube-system   traefik-6649d66b6b-h5zwn                 32m          22Mi            
+task-board    task-board-947ffc75b-fgptj               1m           13Mi            
+task-board    task-board-947ffc75b-v9rpb               1m           13Mi            
+
+$ kubectl top node
+NAME              CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+ip-172-31-44-88   548m         27%      2877Mi          37%         
+
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:            7776        2749         284           4        5067        5026
+Swap:           4095           0        4095
+

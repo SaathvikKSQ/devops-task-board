@@ -1,0 +1,40 @@
+# Argo CD Helm values, kept small for one 2 vCPU / 8 GB server.
+
+# Not used here: single sign-on, notifications, ApplicationSets.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+
+configs:
+  cm:
+    # Check Git about once a minute, so releases appear quickly.
+    timeout.reconciliation: 60s
+    timeout.reconciliation.jitter: 10s
+
+server:
+  service:
+    # Reachable on 127.0.0.1:30443 only (see scripts/cluster/1-install-k3s.sh).
+    type: NodePort
+    nodePortHttp: 30081
+    nodePortHttps: 30443
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+controller:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 768Mi}
+
+repoServer:
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 384Mi}
+
+redis:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
