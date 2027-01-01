@@ -1,0 +1,19 @@
+# Logs of every app replica, read from Loki. 2027-01-01T19:07:31Z
+# Sent through the Ingress: 12 good requests, 12 with an empty title (400), 12 to an unknown address (404).
+
+$ kubectl -n task-board get pods
+NAME                          READY   STATUS    RESTARTS   AGE
+task-board-5569f54d58-4z9ls   1/1     Running   0          6m51s
+task-board-5569f54d58-j8l7c   1/1     Running   0          6m43s
+task-board-5569f54d58-q8ht7   1/1     Running   0          7m2s
+
+Loki query: sum by (pod,status) (count_over_time({namespace="task-board",app="task-board"} | json | event="http_request" [1m]))
+{'pod': 'task-board-5569f54d58-4z9ls', 'status': '200'} 4
+{'pod': 'task-board-5569f54d58-4z9ls', 'status': '400'} 4
+{'pod': 'task-board-5569f54d58-4z9ls', 'status': '404'} 4
+{'pod': 'task-board-5569f54d58-j8l7c', 'status': '200'} 4
+{'pod': 'task-board-5569f54d58-j8l7c', 'status': '400'} 4
+{'pod': 'task-board-5569f54d58-j8l7c', 'status': '404'} 4
+{'pod': 'task-board-5569f54d58-q8ht7', 'status': '200'} 4
+{'pod': 'task-board-5569f54d58-q8ht7', 'status': '400'} 4
+{'pod': 'task-board-5569f54d58-q8ht7', 'status': '404'} 4

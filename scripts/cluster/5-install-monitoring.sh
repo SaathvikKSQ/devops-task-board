@@ -28,6 +28,8 @@ install() {
 }
 
 kubectl get namespace "$ns" >/dev/null 2>&1 || kubectl create namespace "$ns"
+# Alloy gets permission to read logs in this namespace, so it must exist first.
+kubectl get namespace task-board >/dev/null 2>&1 || kubectl create namespace task-board
 
 # The Grafana password exists only in the cluster.
 if ! kubectl -n "$ns" get secret grafana-admin >/dev/null 2>&1; then

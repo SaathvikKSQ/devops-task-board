@@ -1,0 +1,29 @@
+# One release from merge to running Pods, without manual steps. Times in UTC.
+# Sources: public GitHub API, GHCR, the gitops branch and the cluster.
+
+PR #8 checks passed on:   e3ebc7c856df8380e69ce5f6cf302510fbb660a6
+PR #8 merged:             2027-01-01T18:59:05Z as 787ac56ec288a5e18544df1222e772bda258990c
+Release job:              2027-01-01T18:59:55Z success - Build, scan and push to GHCR
+Release job:              2027-01-01T19:00:06Z success - Update the gitops branch
+Release run:              https://github.com/SaathvikKSQ/devops-task-board/actions/runs/53184350335
+Image tags in GHCR:       8 - all full commit SHAs, "latest" present: False
+                          c330d3f6da7639f3f86cd3d0f82ab845775034f8
+                          157365629ddc252ad63a3e14ee3b1e3764e9635f
+                          e5ac0bd4480b7eb986f35d72f9404b5a9a3d72a9
+                          cbc3a2a95366036f186768704507bbee3a56baa6
+                          a9ef764d1e64cc17e9b6bc997b33fa60c22aed07
+                          e63af8959d2b4a496b09f06809abc01cb7c4718a
+                          7258cd17e8b44dcb12f7f5ff0a7b80a57f15fc37
+                          787ac56ec288a5e18544df1222e772bda258990c
+Commit on gitops:         e9dc826 2027-01-01T19:00:02+00:00 github-actions[bot]: Deploy image 787ac56ec288a5e18544df1222e772bda258990c
+Argo CD deployed it:      2027-01-01T19:00:29Z
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
+
+$ kubectl -n task-board get pods -o custom-columns=...
+POD                           STARTED                READY   IMAGE
+task-board-5569f54d58-4z9ls   2027-01-01T19:00:40Z   true    ghcr.io/saathvikksq/devops-task-board:787ac56ec288a5e18544df1222e772bda258990c
+task-board-5569f54d58-j8l7c   2027-01-01T19:00:48Z   true    ghcr.io/saathvikksq/devops-task-board:787ac56ec288a5e18544df1222e772bda258990c
+task-board-5569f54d58-q8ht7   2027-01-01T19:00:29Z   true    ghcr.io/saathvikksq/devops-task-board:787ac56ec288a5e18544df1222e772bda258990c

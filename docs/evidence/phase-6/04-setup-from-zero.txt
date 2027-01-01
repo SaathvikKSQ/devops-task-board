@@ -1,0 +1,113 @@
+# Setup from zero on an empty cluster, in the order the README gives.
+# The cluster was a throwaway K3s in Docker, next to the real one: same K3s version and
+# settings as 1-install-k3s.sh, 1 CPU and 3 GB RAM. Scripts 1 and 2 were NOT run here.
+# One setting was added to the container only: its root folder was made "shared", as it
+# already is on a real Ubuntu server. Node Exporter needs that.
+
+### 19:14:11 New empty K3s v1.37.4+k3s1, same settings as 1-install-k3s.sh
+Waiting for deployment "metrics-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "metrics-server" successfully rolled out
+Waiting for deployment "traefik" rollout to finish: 0 of 1 updated replicas are available...
+deployment "traefik" successfully rolled out
+NAME        STATUS   ROLES           AGE   VERSION
+zero-test   Ready    control-plane   45s   v1.37.4+k3s1
+
+### 19:14:54 scripts/cluster/5-install-monitoring.sh
+namespace/monitoring created
+namespace/task-board created
+secret/grafana-admin created
+MEMORY before alert-receiver: 3522 MB available of 7776 MB
+configmap/alert-receiver created
+configmap/grafana-alerts created
+configmap/grafana-dashboards created
+service/alert-receiver created
+deployment.apps/alert-receiver created
+Waiting for deployment "alert-receiver" rollout to finish: 0 of 1 updated replicas are available...
+deployment "alert-receiver" successfully rolled out
+MEMORY after alert-receiver: 3518 MB available of 7776 MB
+MEMORY before monitoring: 3522 MB available of 7776 MB
+MEMORY after monitoring: 2964 MB available of 7776 MB
+MEMORY before loki: 2963 MB available of 7776 MB
+MEMORY after loki: 2899 MB available of 7776 MB
+MEMORY before alloy: 2899 MB available of 7776 MB
+MEMORY after alloy: 2832 MB available of 7776 MB
+NAME                                                   READY   STATUS    RESTARTS   AGE
+alert-receiver-56c99c9bbb-xk4l7                        1/1     Running   0          3m37s
+alloy-7b4867dd45-vbkrw                                 1/1     Running   0          54s
+loki-0                                                 1/1     Running   0          2m4s
+monitoring-grafana-6fccdc795b-nd86p                    1/1     Running   0          3m23s
+monitoring-kube-prometheus-operator-69d7f49788-rxwc7   1/1     Running   0          3m23s
+monitoring-kube-state-metrics-69b8d67f6-hf7t5          1/1     Running   0          3m23s
+monitoring-prometheus-node-exporter-mljqg              1/1     Running   0          3m23s
+prometheus-monitoring-kube-prometheus-prometheus-0     2/2     Running   0          3m14s
+
+### 19:18:32 scripts/cluster/3-install-argocd.sh
+application.argoproj.io/task-board created
+NAME                                 READY   STATUS      RESTARTS   AGE
+argocd-application-controller-0      1/1     Running     0          18s
+argocd-redis-b79d88675-f79zk         1/1     Running     0          19s
+argocd-redis-secret-init-jj8kf       0/1     Completed   0          37s
+argocd-repo-server-c68547584-jbhhq   1/1     Running     0          19s
+argocd-server-7fb9f5c5c6-v56fv       1/1     Running     0          19s
+
+### 19:19:12 scripts/cluster/4-create-db-secret.sh
+secret/task-board-db created
+
+### 19:19:13 Wait for Argo CD to deploy the app
+
+### 19:20:10 Result
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/postgres-0                  1/1     Running   0          48s
+pod/task-board-75c757c9-27vdc   1/1     Running   0          48s
+pod/task-board-75c757c9-8zd95   1/1     Running   0          48s
+pod/task-board-75c757c9-l7phl   1/1     Running   0          49s
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-1d32f9bf-7490-494c-9689-d0fc286b1080   1Gi        RWO            local-path     <unset>                 48s
+
+NAME                                             REFERENCE               TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/task-board   Deployment/task-board   cpu: 1m/125m   3         5         3          49s
+
+$ GET /readyz and /api/tasks through the Ingress (port 30080)
+{"status": "ready", "timestamp": "2027-01-01T19:20:11.021836+00:00"}
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": false}, {"id": 3, "title": "Configure Prometheus monitoring", "done": false}]}
+
+### 19:20:11 Log lines in Loki, per app Pod
+{'pod': 'task-board-75c757c9-27vdc'} 15
+{'pod': 'task-board-75c757c9-8zd95'} 15
+{'pod': 'task-board-75c757c9-l7phl'} 13
+
+### 19:20:11 App Pods read by Prometheus (1 = working)
+task-board-75c757c9-l7phl 1
+task-board-75c757c9-27vdc 1
+task-board-75c757c9-8zd95 1
+
+### 19:20:11 All Pods
+NAMESPACE     NAME                                                   READY   STATUS      RESTARTS        AGE
+argocd        argocd-application-controller-0                        1/1     Running     0               78s
+argocd        argocd-redis-b79d88675-f79zk                           1/1     Running     0               79s
+argocd        argocd-repo-server-c68547584-jbhhq                     1/1     Running     0               79s
+argocd        argocd-server-7fb9f5c5c6-v56fv                         1/1     Running     0               79s
+kube-system   coredns-b665f9f77-skbsq                                1/1     Running     0               5m57s
+kube-system   helm-install-gateway-api-crd-v4b6f                     0/1     Completed   0               5m57s
+kube-system   helm-install-traefik-4nscf                             0/1     Completed   2 (5m39s ago)   5m57s
+kube-system   helm-install-traefik-crd-rj97z                         0/1     Completed   0               5m57s
+kube-system   local-path-provisioner-6bdf7ff66-rtv64                 1/1     Running     0               5m57s
+kube-system   metrics-server-7ff696777f-ltf6s                        1/1     Running     0               5m57s
+kube-system   traefik-6649d66b6b-zpdnd                               1/1     Running     0               5m26s
+monitoring    alert-receiver-56c99c9bbb-xk4l7                        1/1     Running     0               5m17s
+monitoring    alloy-7b4867dd45-vbkrw                                 1/1     Running     0               2m34s
+monitoring    loki-0                                                 1/1     Running     0               3m44s
+monitoring    monitoring-grafana-6fccdc795b-nd86p                    1/1     Running     0               5m3s
+monitoring    monitoring-kube-prometheus-operator-69d7f49788-rxwc7   1/1     Running     0               5m3s
+monitoring    monitoring-kube-state-metrics-69b8d67f6-hf7t5          1/1     Running     0               5m3s
+monitoring    monitoring-prometheus-node-exporter-mljqg              1/1     Running     0               5m3s
+monitoring    prometheus-monitoring-kube-prometheus-prometheus-0     2/2     Running     0               4m54s
+task-board    postgres-0                                             1/1     Running     0               50s
+task-board    task-board-75c757c9-27vdc                              1/1     Running     0               50s
+task-board    task-board-75c757c9-8zd95                              1/1     Running     0               50s
+task-board    task-board-75c757c9-l7phl                              1/1     Running     0               51s
+
+### 19:20:12 DONE, every step succeeded
