@@ -5,7 +5,7 @@ Each item from the [assessment](ASSESSMENT.md), compared with the recorded evide
 
 | # | Minimum acceptance item | Result |
 |---|---|---|
-| 1 | CI blocks failing code or security checks | **Not met** |
+| 1 | CI blocks failing code or security checks | Met |
 | 2 | Merged PR builds and publishes a versioned image | Met |
 | 3 | Argo CD deploys new images automatically | Met |
 | 4 | Multiple replicas share persistent task data | Met |
@@ -18,11 +18,13 @@ Each item from the [assessment](ASSESSMENT.md), compared with the recorded evide
 
 ## Evidence
 
-**1. CI blocks failing code: not met.** The checks work: a failing test turned PR #2 red
-([screenshot](evidence/Screenshot%202027-01-01%20143125.png)), and lint, test, code, secret and
-image checks all fail on bad code ([output](evidence/phase-1/11-gates-fail-on-bad-code.txt)).
-But `main` has no protection rule, so GitHub still allows a merge when checks are red
-([output](evidence/phase-6/02-branch-protection.txt)). The screenshot does not show the merge button.
+**1. CI blocks failing code.** `main` accepts changes only through a pull request with all six
+checks green. PR #11 has a test that fails on purpose: the failed check is marked "Required" and
+the merge button is disabled ([screenshot](evidence/Screenshot%202027-01-02%20011523.png),
+[output](evidence/phase-6/08-merge-blocked.txt)). Lint, test, code, secret and image checks all
+fail on bad code ([output](evidence/phase-1/11-gates-fail-on-bad-code.txt)). This rule was added
+late: pull requests up to #10 were merged without it
+([output](evidence/phase-6/02-branch-protection.txt)).
 
 **2 and 3. Image published and deployed.** PR #8 was merged at 18:59:05. The image was
 published, the tag was committed to `gitops`, and Argo CD deployed it at 19:00:29. The running
@@ -71,14 +73,9 @@ Limit: scripts 1 and 2 (K3s and Helm) were not part of this test. They built the
 
 ## What is missing
 
-**Needed for the minimum criteria**
-
-1. Protect `main` (steps in the [README](../README.md#use-your-own-fork), point 5). Then open a
-   PR with a failing test and take a screenshot that includes the blocked merge button.
-
 **Would make item 10 stronger**
 
-1. Follow the README on a brand new server, including scripts 1 and 2.
+- Follow the README on a brand new server, including scripts 1 and 2.
 
 **Asked for elsewhere in the assessment**
 
