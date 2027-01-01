@@ -31,4 +31,4 @@ configMapGenerator:
 images:
   - name: task-board
     newName: ghcr.io/saathvikksq/devops-task-board
-    newTag: "cbc3a2a95366036f186768704507bbee3a56baa6"
+    newTag: "a9ef764d1e64cc17e9b6bc997b33fa60c22aed07"
