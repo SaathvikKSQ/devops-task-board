@@ -6,7 +6,7 @@ $ docker run --rm -v /home/ubuntu/devops-task-board:/repo:ro ghcr.io/gitleaks/gi
     ○ ░
     ░    gitleaks
 
-8:53AM INF 2 commits scanned.
-8:53AM INF scanned ~125670 bytes (125.67 KB) in 489ms
+8:53AM INF 3 commits scanned.
+8:53AM INF scanned ~144658 bytes (144.66 KB) in 568ms
 8:53AM INF no leaks found
 exit code: 0

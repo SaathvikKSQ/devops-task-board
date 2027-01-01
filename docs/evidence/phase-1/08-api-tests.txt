@@ -19,5 +19,5 @@ test/api/test_container.py::test_invalid_task_is_rejected[payload1] PASSED [ 83%
 test/api/test_container.py::test_invalid_task_is_rejected[payload2] PASSED [ 91%]
 test/api/test_container.py::test_missing_task_returns_404 PASSED         [100%]
 
-============================== 12 passed in 0.39s ==============================
+============================== 12 passed in 0.22s ==============================
 exit code: 0

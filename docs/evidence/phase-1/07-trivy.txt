@@ -1,12 +1,12 @@
 $ scripts/scan-image.sh devops-task-board:v1
-2027-01-01T08:53:09Z	INFO	[vuln] Vulnerability scanning is enabled
-2027-01-01T08:53:09Z	INFO	[secret] Secret scanning is enabled
-2027-01-01T08:53:09Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
-2027-01-01T08:53:09Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
-2027-01-01T08:53:09Z	INFO	Detected OS	family="alpine" version="3.25.1"
-2027-01-01T08:53:09Z	WARN	This OS version is not on the EOL list	family="alpine" version="3.25"
-2027-01-01T08:53:09Z	INFO	[alpine] Detecting vulnerabilities...	os_version="3.25" repository="" pkg_num=30
-2027-01-01T08:53:09Z	INFO	Number of language-specific files	num=0
+2027-01-01T08:53:57Z	INFO	[vuln] Vulnerability scanning is enabled
+2027-01-01T08:53:57Z	INFO	[secret] Secret scanning is enabled
+2027-01-01T08:53:57Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+2027-01-01T08:53:57Z	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation for faster secret detection
+2027-01-01T08:53:57Z	INFO	Detected OS	family="alpine" version="3.25.1"
+2027-01-01T08:53:57Z	WARN	This OS version is not on the EOL list	family="alpine" version="3.25"
+2027-01-01T08:53:57Z	INFO	[alpine] Detecting vulnerabilities...	os_version="3.25" repository="" pkg_num=30
+2027-01-01T08:53:57Z	INFO	Number of language-specific files	num=0
 
 Report Summary
 
