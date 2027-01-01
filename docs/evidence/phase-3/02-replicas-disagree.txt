@@ -1,0 +1,59 @@
+Task 3.2: do three replicas agree?   2027-01-01T10:00:50Z
+
+### Scale to THREE replicas through Git
+pushed to gitops: 317c321 Scale to 3 replicas for Task 3.2
+Argo CD synced revision 317c321
+
+### Restart, so every Pod begins with only the 3 built-in tasks
+deployment.apps/task-board restarted
+deployment "task-board" successfully rolled out
+$ kubectl -n task-board get pods -o wide
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE        
+task-board-5c96cb8c58-s48kn   1/1     Running   0          15s   10.42.0.28   ip-172-31-44
+task-board-5c96cb8c58-spfgw   1/1     Running   0          9s    10.42.0.30   ip-172-31-44
+task-board-5c96cb8c58-wr7jb   1/1     Running   0          12s   10.42.0.29   ip-172-31-44
+
+### Wait until the Ingress sends traffic to all three Pods
+Pods receiving traffic: 3
+
+### Create tasks A to F through the normal app address (Ingress -> Service)
+{"id": 4, "title": "Task A", "done": false}
+{"id": 4, "title": "Task B", "done": false}
+{"id": 4, "title": "Task C", "done": false}
+{"id": 5, "title": "Task D", "done": false}
+{"id": 5, "title": "Task E", "done": false}
+{"id": 5, "title": "Task F", "done": false}
+
+### Ask each Pod directly for its list
+task-board-5c96cb8c58-s48kn  5 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 4=Task A, 5=Task F
+task-board-5c96cb8c58-spfgw  5 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 4=Task C, 5=Task E
+task-board-5c96cb8c58-wr7jb  5 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 4=Task B, 5=Task D
+
+### Ask the SAME address 9 times: the answer depends on which Pod replies
+request 1: ['Task C', 'Task E']
+request 2: ['Task A', 'Task F']
+request 3: ['Task B', 'Task D']
+request 4: ['Task A', 'Task F']
+request 5: ['Task B', 'Task D']
+request 6: ['Task C', 'Task E']
+request 7: ['Task B', 'Task D']
+request 8: ['Task C', 'Task E']
+request 9: ['Task A', 'Task F']
+
+### Side effect: delete ONE task by id, three times
+{"deleted": 4}  HTTP 200
+{"deleted": 4}  HTTP 200
+{"deleted": 4}  HTTP 200
+task-board-5c96cb8c58-s48kn  4 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 5=Task F
+task-board-5c96cb8c58-spfgw  4 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 5=Task E
+task-board-5c96cb8c58-wr7jb  4 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 5=Task D
+
+### Return to the normal 2 replicas through Git
+pushed to gitops: 9b60a10 Return to 2 replicas after Task 3.2
+Argo CD synced revision 9b60a10
+$ kubectl -n task-board get deploy task-board
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+task-board   2/2     2            2           48m
+$ kubectl -n argocd get app task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
