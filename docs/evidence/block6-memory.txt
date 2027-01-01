@@ -1,0 +1,33 @@
+=== TIMESTAMP ===
+2027-01-01T16:22:54Z
+
+=== FREE -H ===
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       4.0Gi       436Mi        18Mi       3.5Gi       3.6Gi
+Swap:          4.0Gi        22Mi       4.0Gi
+
+=== PODS (ALL NAMESPACES) ===
+NAMESPACE     NAME                                                   READY   STATUS      RESTARTS   AGE     IP             NODE              NOMINATED NODE   READINESS GATES
+argocd        argocd-application-controller-0                        1/1     Running     0          7h10m   10.42.0.13     ip-172-31-44-88   <none>           <none>
+argocd        argocd-redis-b79d88675-bq6zj                           1/1     Running     0          7h10m   10.42.0.11     ip-172-31-44-88   <none>           <none>
+argocd        argocd-repo-server-c68547584-hz5xf                     1/1     Running     0          7h10m   10.42.0.10     ip-172-31-44-88   <none>           <none>
+argocd        argocd-server-7fb9f5c5c6-v4qpq                         1/1     Running     0          7h10m   10.42.0.12     ip-172-31-44-88   <none>           <none>
+kube-system   coredns-b665f9f77-g7dts                                1/1     Running     0          7h12m   10.42.0.7      ip-172-31-44-88   <none>           <none>
+kube-system   helm-install-gateway-api-crd-hzjbw                     0/1     Completed   0          7h12m   10.42.0.2      ip-172-31-44-88   <none>           <none>
+kube-system   helm-install-traefik-crd-r7vd9                         0/1     Completed   0          7h12m   10.42.0.4      ip-172-31-44-88   <none>           <none>
+kube-system   helm-install-traefik-qrz5v                             0/1     Completed   0          7h8m    10.42.0.16     ip-172-31-44-88   <none>           <none>
+kube-system   local-path-provisioner-6bdf7ff66-8zksm                 1/1     Running     0          7h12m   10.42.0.5      ip-172-31-44-88   <none>           <none>
+kube-system   metrics-server-7ff696777f-gb758                        1/1     Running     0          7h12m   10.42.0.6      ip-172-31-44-88   <none>           <none>
+kube-system   traefik-6649d66b6b-h5zwn                               1/1     Running     0          7h8m    10.42.0.17     ip-172-31-44-88   <none>           <none>
+monitoring    alert-receiver-56c99c9bbb-62jps                        1/1     Running     0          5h1m    10.42.0.72     ip-172-31-44-88   <none>           <none>
+monitoring    alloy-7b4867dd45-l68r5                                 1/1     Running     0          4h59m   10.42.0.80     ip-172-31-44-88   <none>           <none>
+monitoring    loki-0                                                 1/1     Running     0          5h      10.42.0.79     ip-172-31-44-88   <none>           <none>
+monitoring    monitoring-grafana-569bbd5cc-tqvjh                     1/1     Running     0          4h56m   10.42.0.81     ip-172-31-44-88   <none>           <none>
+monitoring    monitoring-kube-prometheus-operator-69d7f49788-k8pnl   1/1     Running     0          5h1m    10.42.0.74     ip-172-31-44-88   <none>           <none>
+monitoring    monitoring-kube-state-metrics-69b8d67f6-mrmwp          1/1     Running     0          5h1m    10.42.0.75     ip-172-31-44-88   <none>           <none>
+monitoring    monitoring-prometheus-node-exporter-l7kkx              1/1     Running     0          5h1m    172.31.44.88   ip-172-31-44-88   <none>           <none>
+monitoring    prometheus-monitoring-kube-prometheus-prometheus-0     2/2     Running     0          5h1m    10.42.0.77     ip-172-31-44-88   <none>           <none>
+task-board    postgres-0                                             1/1     Running     0          5h4m    10.42.0.69     ip-172-31-44-88   <none>           <none>
+task-board    task-board-58c6b4ddcb-58nsl                            1/1     Running     0          4h43m   10.42.0.84     ip-172-31-44-88   <none>           <none>
+task-board    task-board-58c6b4ddcb-6wcn7                            1/1     Running     0          4h43m   10.42.0.83     ip-172-31-44-88   <none>           <none>
+task-board    task-board-58c6b4ddcb-gzjbg                            1/1     Running     0          4h43m   10.42.0.82     ip-172-31-44-88   <none>           <none>

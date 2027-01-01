@@ -1,0 +1,10 @@
+=== DELETED POD ===
+task-board-5c96cb8c58-bw7j2
+=== BEFORE ===
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": false}, {"id": 3, "title": "Configure Prometheus monitoring", "done": false}, {"id": 5, "title": "Task F", "done": true}, {"id": 6, "title": "sample task", "done": true}, {"id": 7, "title": "restart-test-task", "done": false}]}
+=== AFTER RESTART ===
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": false}, {"id": 3, "title": "Configure Prometheus monitoring", "done": false}, {"id": 5, "title": "Task F", "done": true}, {"id": 6, "title": "sample task", "done": true}, {"id": 7, "title": "restart-test-task", "done": false}]}
+=== PODS ===
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+task-board-5c96cb8c58-2s4dp   1/1     Running   0          5s    10.42.0.32   ip-172-31-44-88   <none>           <none>
+task-board-5c96cb8c58-s48kn   1/1     Running   0          19m   10.42.0.28   ip-172-31-44-88   <none>           <none>
