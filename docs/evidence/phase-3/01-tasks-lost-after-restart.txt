@@ -1,0 +1,37 @@
+Task 3.1: do tasks survive a restart?   2027-01-01T09:59:17Z
+
+### Scale to ONE replica through Git
+pushed to gitops: c179b3d Scale to 1 replica for Task 3.1
+Argo CD synced revision c179b3d
+$ kubectl -n task-board get pods
+NAME                         READY   STATUS    RESTARTS   AGE
+task-board-c8dd996cb-8pjlw   1/1     Running   0          33m
+
+### Create five tasks
+{"id": 4, "title": "Important task 1", "done": false}
+{"id": 5, "title": "Important task 2", "done": false}
+{"id": 6, "title": "Important task 3", "done": false}
+{"id": 7, "title": "Important task 4", "done": false}
+{"id": 8, "title": "Important task 5", "done": false}
+
+### BEFORE the restart (3 built-in tasks + our 5)
+8 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring, 4=Important task 1, 5=Important task 2, 6=Important task 3, 7=Important task 4, 8=Important task 5
+
+### Restart
+$ kubectl rollout restart deployment/task-board -n task-board
+deployment.apps/task-board restarted
+$ kubectl rollout status deployment/task-board -n task-board --timeout=90s
+Waiting for deployment "task-board" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "task-board" rollout to finish: 1 old replicas are pending termination...
+deployment "task-board" successfully rolled out
+$ kubectl -n task-board get pods
+NAME                          READY   STATUS    RESTARTS   AGE
+task-board-67995f887f-wm9w8   1/1     Running   0          9s
+
+### AFTER the restart
+3 tasks: 1=Build Docker image, 2=Deploy application to Kubernetes, 3=Configure Prometheus monitoring
+
+### Argo CD state (the restart did not change what Git defines)
+$ kubectl -n argocd get app task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Healthy
