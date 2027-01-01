@@ -73,6 +73,7 @@ Search in Grafana under **Explore**, data source **Loki**:
 | High API latency | p95 is over 500 ms, with the same minimum traffic | 2 min |
 | Database unavailable | More than 2 connection errors in 2 minutes | 1 min |
 | Excessive restarts | One container restarts more than twice in 10 minutes | 1 min |
+| Rollout stuck | An app Pod is not ready while others still work | 3 min |
 
 Alerts go to a small webhook receiver that prints them:
 `kubectl -n monitoring logs deploy/alert-receiver`

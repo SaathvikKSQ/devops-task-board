@@ -1,0 +1,33 @@
+]633;E;echo "=== SERVICE READS (3 REPLICAS) ===";cf8db9f5-7476-4f04-a2b6-f64a3b0a0a4e]633;C=== SERVICE READS (3 REPLICAS) ===
+--- read 1 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 2 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 3 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 4 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 5 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 6 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 7 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 8 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 9 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 10 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 11 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- read 12 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+]633;E;echo "";cf8db9f5-7476-4f04-a2b6-f64a3b0a0a4e]633;C
+=== PER-POD /api/tasks ===
+--- pod: task-board-789fbdbb4c-9nwpm ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- pod: task-board-789fbdbb4c-ctv75 ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+--- pod: task-board-789fbdbb4c-v99wj ---
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}

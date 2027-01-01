@@ -1,0 +1,12 @@
+]633;E;echo "=== BEFORE DELETE ALL PODS ===";cf8db9f5-7476-4f04-a2b6-f64a3b0a0a4e]633;C=== BEFORE DELETE ALL PODS ===
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+task-board-789fbdbb4c-9nwpm   1/1     Running   0          11m   10.42.0.59   ip-172-31-44-88   <none>           <none>
+task-board-789fbdbb4c-ctv75   1/1     Running   0          11m   10.42.0.61   ip-172-31-44-88   <none>           <none>
+task-board-789fbdbb4c-v99wj   1/1     Running   0          11m   10.42.0.60   ip-172-31-44-88   <none>           <none>
+{"tasks": [{"id": 1, "title": "Build Docker image", "done": true}, {"id": 2, "title": "Deploy application to Kubernetes", "done": true}, {"id": 3, "title": "Configure Prometheus monitoring", "done": true}, {"id": 4, "title": "pg-consistency-check", "done": false}]}
+]633;E;echo "=== AFTER DELETE ALL PODS ===";cf8db9f5-7476-4f04-a2b6-f64a3b0a0a4e]633;C=== AFTER DELETE ALL PODS ===
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+task-board-789fbdbb4c-b9xdn   1/1     Running   0          24s   10.42.0.62   ip-172-31-44-88   <none>           <none>
+task-board-789fbdbb4c-p7jv7   1/1     Running   0          24s   10.42.0.64   ip-172-31-44-88   <none>           <none>
+task-board-789fbdbb4c-z6rgq   1/1     Running   0          24s   10.42.0.63   ip-172-31-44-88   <none>           <none>
+

@@ -1,0 +1,9 @@
+# Scenario 3: what the webhook receiver printed
+
+## Firing, captured 2027-01-01T17:58:27Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=7m
+{"status": "firing", "alert": "Rollout stuck", "severity": "warning", "summary": "An app Pod does not become ready", "startsAt": "2027-01-01T17:58:00Z", "endsAt": "0001-01-01T00:00:00Z"}
+
+## Resolved, captured 2027-01-01T18:00:52Z
+$ kubectl -n monitoring logs deploy/alert-receiver --since=7m | grep resolved
+{"status": "resolved", "alert": "Rollout stuck", "severity": "warning", "summary": "An app Pod does not become ready", "startsAt": "2027-01-01T17:58:00Z", "endsAt": "2027-01-01T17:59:30Z"}

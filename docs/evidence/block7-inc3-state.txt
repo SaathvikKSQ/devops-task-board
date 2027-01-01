@@ -1,0 +1,110 @@
+# Scenario 3: failing readiness probe. Captured 2027-01-01T17:54:59Z during the failure
+
+$ kubectl -n task-board get pods,deployment,replicasets
+NAME                              READY   STATUS    RESTARTS   AGE
+pod/postgres-0                    1/1     Running   0          19m
+pod/task-board-58c6b4ddcb-58nsl   1/1     Running   0          6h15m
+pod/task-board-58c6b4ddcb-6wcn7   1/1     Running   0          6h15m
+pod/task-board-58c6b4ddcb-gzjbg   1/1     Running   0          6h15m
+pod/task-board-d666c88bd-sgkdt    0/1     Running   0          31s
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/task-board   3/3     1            3           8h
+
+NAME                                    DESIRED   CURRENT   READY   AGE
+replicaset.apps/task-board-5755fb79cb   0         0         0       6h37m
+replicaset.apps/task-board-58c6b4ddcb   3         3         3       6h15m
+replicaset.apps/task-board-789fbdbb4c   0         0         0       7h1m
+replicaset.apps/task-board-7f54b47d55   0         0         0       49m
+replicaset.apps/task-board-d666c88bd    1         1         0       31s
+
+$ kubectl -n task-board get events --sort-by=.lastTimestamp --field-selector involvedObject.name=task-board-d666c88bd-sgkdt
+LAST SEEN   TYPE      REASON      OBJECT                           MESSAGE
+30s         Normal    Scheduled   pod/task-board-d666c88bd-sgkdt   Successfully assigned task-board/task-board-d666c88bd-sgkdt to ip-172-31-44-88
+30s         Normal    Pulled      pod/task-board-d666c88bd-sgkdt   Container image "postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5" already present on machine and can be accessed by the pod
+30s         Normal    Created     pod/task-board-d666c88bd-sgkdt   Container created
+30s         Normal    Started     pod/task-board-d666c88bd-sgkdt   Container started
+28s         Normal    Pulled      pod/task-board-d666c88bd-sgkdt   Container image "ghcr.io/saathvikksq/devops-task-board:e63af8959d2b4a496b09f06809abc01cb7c4718a" already present on machine and can be accessed by the pod
+28s         Normal    Created     pod/task-board-d666c88bd-sgkdt   Container created
+28s         Normal    Started     pod/task-board-d666c88bd-sgkdt   Container started
+25s         Warning   Unhealthy   pod/task-board-d666c88bd-sgkdt   Startup probe failed: Get "http://10.42.0.90:8080/healthcheck": dial tcp 10.42.0.90:8080: connect: connection refused
+4s          Warning   Unhealthy   pod/task-board-d666c88bd-sgkdt   Readiness probe failed: HTTP probe failed with statuscode: 404
+
+$ kubectl -n task-board describe pod task-board-d666c88bd-sgkdt | grep -E 'Ready:|Restart Count:|Liveness:|Readiness:|Startup:'
+    Ready:          True
+    Restart Count:  0
+    Ready:          False
+    Restart Count:  0
+    Liveness:   http-get http://:http/healthcheck delay=0s timeout=2s period=10s successThreshold=1 failureThreshold=3
+    Readiness:  http-get http://:http/ready delay=0s timeout=3s period=5s successThreshold=1 failureThreshold=2
+    Startup:    http-get http://:http/healthcheck delay=0s timeout=1s period=1s successThreshold=1 failureThreshold=30
+
+$ kubectl -n task-board logs task-board-d666c88bd-sgkdt -c task-board --tail=5
+{"timestamp": "2027-01-01T17:54:35.802+00:00", "level": "INFO", "event": "http_request", "message": "GET other 404", "method": "GET", "route": "other", "status": 404, "duration_ms": 0.2, "client": "10.42.0.1"}
+{"timestamp": "2027-01-01T17:54:40.802+00:00", "level": "INFO", "event": "http_request", "message": "GET other 404", "method": "GET", "route": "other", "status": 404, "duration_ms": 0.1, "client": "10.42.0.1"}
+{"timestamp": "2027-01-01T17:54:45.803+00:00", "level": "INFO", "event": "http_request", "message": "GET other 404", "method": "GET", "route": "other", "status": 404, "duration_ms": 0.2, "client": "10.42.0.1"}
+{"timestamp": "2027-01-01T17:54:50.802+00:00", "level": "INFO", "event": "http_request", "message": "GET other 404", "method": "GET", "route": "other", "status": 404, "duration_ms": 0.1, "client": "10.42.0.1"}
+{"timestamp": "2027-01-01T17:54:55.802+00:00", "level": "INFO", "event": "http_request", "message": "GET other 404", "method": "GET", "route": "other", "status": 404, "duration_ms": 0.2, "client": "10.42.0.1"}
+
+$ curl -s -m 5 -w ' %{http_code}\n' http://10.42.0.90:8080/ready
+{"error": "Not found"} 404
+
+$ curl -s -m 5 -w ' %{http_code}\n' http://10.42.0.90:8080/readyz
+{"status": "ready", "timestamp": "2027-01-01T17:54:59.875150+00:00"} 200
+
+$ kubectl -n task-board get endpointslices -l kubernetes.io/service-name=task-board -o jsonpath='{range .items[*].endpoints[*]}{.targetRef.name} ready={.conditions.ready}{"\n"}{end}'
+task-board-58c6b4ddcb-gzjbg ready=true
+task-board-58c6b4ddcb-6wcn7 ready=true
+task-board-58c6b4ddcb-58nsl ready=true
+task-board-d666c88bd-sgkdt ready=false
+
+$ kubectl -n argocd get application task-board
+NAME         SYNC STATUS   HEALTH STATUS
+task-board   Synced        Progressing
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:30080/api/tasks
+200
+
+$ git log -1 -p --format="%h %an %aI %s" origin/gitops
+7cc75d2 SaathvikKSQ 2027-01-01T17:54:23+00:00 Block 7 scenario 3: check readiness at a wrong address
+
+diff --git a/task-board/deployment.yaml b/task-board/deployment.yaml
+index a263dd2..39735da 100644
+--- a/task-board/deployment.yaml
++++ b/task-board/deployment.yaml
+@@ -93,7 +93,7 @@ spec:
+             failureThreshold: 30
+           readinessProbe:
+             # Fails when the database cannot be reached.
+-            httpGet: {path: /readyz, port: http}
++            httpGet: {path: /ready, port: http}
+             periodSeconds: 5
+             timeoutSeconds: 3
+             failureThreshold: 2
+
+
+# After the fix, captured 2027-01-01T18:00:52Z
+
+NAME                          READY   STATUS    RESTARTS   AGE
+postgres-0                    1/1     Running   0          24m
+task-board-58c6b4ddcb-58nsl   1/1     Running   0          6h21m
+task-board-58c6b4ddcb-6wcn7   1/1     Running   0          6h21m
+task-board-58c6b4ddcb-gzjbg   1/1     Running   0          6h21m
+
+NAME         SYNC     HEALTH    AUTOSYNC                        REVISION
+task-board   Synced   Healthy   map[prune:true selfHeal:true]   4c6a6b687a5c50c0ad714fc87bd7f0ea6d6120d4
+
+GET /healthcheck 200
+GET /readyz 200
+Task list is identical before and after
+
+# Timeline of state changes (UTC)
+17:54:30Z  argocd: Synced/Healthy b2255d36264223a278729d190e940a7c8c35fe6e -> Synced/Progressing 7cc75d2be71068af1c81dfa629614feadca5bd62
+17:54:34Z  pod task-board-d666c88bd-sgkdt: 0/1 Init:0/1 restarts=0 -> 0/1 Running restarts=0
+17:55:08Z  alert Rollout stuck: inactive -> pending
+17:58:09Z  alert Rollout stuck: pending -> firing
+17:58:55Z  argocd: Synced/Progressing 7cc75d2be71068af1c81dfa629614feadca5bd62 -> OutOfSync/Progressing 4c6a6b687a5c50c0ad714fc87bd7f0ea6d6120
+17:58:58Z  argocd: OutOfSync/Progressing 4c6a6b687a5c50c0ad714fc87bd7f0ea6d6120 -> Synced/Healthy 4c6a6b687a5c50c0ad714fc87bd7f0ea6d6120d4
+17:58:58Z  pod task-board-d666c88bd-sgkdt: 0/1 Running restarts=0 -> 0/1 Terminating restarts=0
+17:59:02Z  pod task-board-d666c88bd-sgkdt: 0/1 Terminating restarts=0 -> deleted
+17:59:39Z  alert Rollout stuck: firing -> inactive

@@ -150,3 +150,35 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [2]}
+      # One app Pod stays unready while others still work, for example after a bad release.
+      # A normal update takes well under 3 minutes. If no Pod is ready,
+      # "Application unavailable" fires instead.
+      - uid: rollout-stuck
+        title: Rollout stuck
+        condition: C
+        for: 3m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: An app Pod does not become ready
+          description: >-
+            Users are still served by the other Pods. Look at the newest Pod and the
+            newest commit on the gitops branch.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(kube_deployment_status_replicas_unavailable{namespace="task-board",deployment="task-board"}) and sum(kube_deployment_status_replicas_ready{namespace="task-board",deployment="task-board"}) > 0
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
