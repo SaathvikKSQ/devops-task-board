@@ -19,6 +19,7 @@ source ~/.bashrc
 scripts/cluster/2-install-helm.sh
 scripts/cluster/3-install-argocd.sh
 scripts/cluster/4-create-db-secret.sh   # the database waits until this exists
+scripts/cluster/5-install-monitoring.sh  # see docs/monitoring.md
 ```
 
 The `gitops` branch must exist first, because Argo CD deploys from it.

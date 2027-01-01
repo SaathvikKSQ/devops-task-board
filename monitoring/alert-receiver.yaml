@@ -1,0 +1,82 @@
+# Receives Grafana alerts and prints each one as a line of JSON.
+# Read them with: kubectl -n monitoring logs deploy/alert-receiver
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alert-receiver
+data:
+  receiver.py: |
+    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(200)
+            self.end_headers()
+            for alert in json.loads(body).get("alerts", []):
+                labels = alert.get("labels", {})
+                print(json.dumps({
+                    "status": alert.get("status"),
+                    "alert": labels.get("alertname"),
+                    "severity": labels.get("severity"),
+                    "summary": alert.get("annotations", {}).get("summary"),
+                    "startsAt": alert.get("startsAt"),
+                    "endsAt": alert.get("endsAt"),
+                }), flush=True)
+
+        def log_message(self, *args):
+            pass
+
+    HTTPServer(("", 8080), Handler).serve_forever()
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-receiver
+spec:
+  selector: {app.kubernetes.io/name: alert-receiver}
+  ports:
+    - {port: 8080, targetPort: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-receiver
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: alert-receiver}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: alert-receiver}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: receiver
+          image: python:3.14.11-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+          command: [python, /app/receiver.py]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 48Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+      volumes:
+        - name: app
+          configMap: {name: alert-receiver}

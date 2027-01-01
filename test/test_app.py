@@ -25,6 +25,8 @@ sys.path.insert(
 
 import app  # noqa: E402 - needs the path set above
 from database import SCHEMA, TaskStore, settings_from_env  # noqa: E402
+from observability import JsonFormatter  # noqa: E402
+from prometheus_client import REGISTRY  # noqa: E402
 
 Handler = app.Handler
 
@@ -996,3 +998,202 @@ def test_missing_settings_are_named(monkeypatch):
 
     with pytest.raises(ValueError, match="DB_PASSWORD"):
         settings_from_env()
+
+
+# ==================================================
+# METRICS AND LOGGING TESTS
+# ==================================================
+
+@pytest.fixture
+def increase():
+    """Return how much a metric grew since the test started."""
+
+    def key(name, labels):
+        return name, tuple(sorted(labels.items()))
+
+    before = {
+        key(sample.name, sample.labels): sample.value
+        for metric in REGISTRY.collect()
+        for sample in metric.samples
+    }
+
+    def _increase(name, **labels):
+        now = REGISTRY.get_sample_value(name, labels) or 0
+        return now - before.get(key(name, labels), 0)
+
+    return _increase
+
+
+@pytest.fixture
+def json_logs(caplog):
+    """Return the log lines exactly as the application prints them."""
+
+    caplog.set_level("INFO")
+
+    def _logs(event):
+        lines = [
+            json.loads(JsonFormatter().format(record))
+            for record in caplog.records
+        ]
+        return [line for line in lines if line["event"] == event]
+
+    return _logs
+
+
+def test_metrics_endpoint_lists_all_metrics(test_server):
+
+    status, body, headers = make_request(test_server, "/metrics")
+
+    assert status == 200
+    assert headers["Content-Type"].startswith("text/plain")
+
+    for name in (
+        "http_requests_total",
+        "http_request_duration_seconds",
+        "task_operations_total",
+        "task_operation_failures_total",
+        "database_connection_errors_total"
+    ):
+        assert f"# TYPE {name} " in body
+
+
+def test_requests_are_counted_by_route_not_by_id(
+    test_server, increase
+):
+
+    for task_id in (1, 2, 999):
+        make_request(
+            test_server,
+            f"/api/tasks/{task_id}?x=1",
+            method="DELETE"
+        )
+
+    labels = {"method": "DELETE", "route": "/api/tasks/{id}"}
+
+    assert increase("http_requests_total", status="200", **labels) == 2
+    assert increase("http_requests_total", status="404", **labels) == 1
+    assert increase(
+        "http_request_duration_seconds_count", **labels
+    ) == 3
+
+
+def test_unknown_paths_share_one_route(test_server, increase):
+
+    for path in ("/a", "/b", "/wp-login.php"):
+        make_request(test_server, path)
+
+    assert increase(
+        "http_requests_total",
+        method="GET", route="other", status="404"
+    ) == 3
+
+
+def test_task_operations_are_counted(test_server, increase):
+
+    make_request(
+        test_server, "/api/tasks",
+        method="POST", payload={"title": "x"}
+    )
+    for done in (True, False):
+        make_request(
+            test_server, "/api/tasks/2",
+            method="PATCH", payload={"done": done}
+        )
+    make_request(test_server, "/api/tasks/2", method="DELETE")
+
+    for operation in ("create", "complete", "reopen", "delete"):
+        assert increase(
+            "task_operations_total", operation=operation
+        ) == 1
+
+
+@pytest.mark.parametrize(
+    "method,path,payload,operation,reason",
+    [
+        ("POST", "/api/tasks", {}, "create", "invalid"),
+        ("PATCH", "/api/tasks/1", {}, "update", "invalid"),
+        (
+            "PATCH", "/api/tasks/999",
+            {"done": True}, "update", "not_found"
+        ),
+        ("DELETE", "/api/tasks/999", None, "delete", "not_found")
+    ]
+)
+def test_failed_operations_are_counted(
+    test_server, increase, method, path, payload, operation, reason
+):
+
+    make_request(test_server, path, method=method, payload=payload)
+
+    assert increase(
+        "task_operation_failures_total",
+        operation=operation, reason=reason
+    ) == 1
+
+
+def test_database_outage_is_counted_and_logged(
+    test_server, database_down, increase, json_logs
+):
+
+    make_request(test_server, "/readyz")
+    make_request(
+        test_server, "/api/tasks",
+        method="POST", payload={"title": "x"}
+    )
+
+    assert increase("database_connection_errors_total") == 2
+    assert increase(
+        "task_operation_failures_total",
+        operation="create", reason="database"
+    ) == 1
+    assert increase(
+        "http_requests_total",
+        method="POST", route="/api/tasks", status="503"
+    ) == 1
+
+    assert json_logs("database_unavailable")[0]["level"] == "ERROR"
+    assert [
+        (line["route"], line["status"])
+        for line in json_logs("http_request")
+    ] == [("/readyz", 503), ("/api/tasks", 503)]
+
+
+def test_request_log_has_all_fields(test_server, json_logs):
+
+    make_request(
+        test_server, "/api/tasks",
+        method="POST", payload={"title": "x"}
+    )
+
+    line = json_logs("http_request")[0]
+
+    assert line["timestamp"].endswith("+00:00")
+    assert line["level"] == "INFO"
+    assert line["method"] == "POST"
+    assert line["route"] == "/api/tasks"
+    assert line["status"] == 201
+    assert line["duration_ms"] >= 0
+    assert json_logs("task_create")[0]["task_id"] == 4
+
+
+def test_successful_probes_are_not_logged(test_server, json_logs):
+
+    for path in ("/healthcheck", "/readyz", "/metrics"):
+        assert make_request(test_server, path)[0] == 200
+
+    assert json_logs("http_request") == []
+
+
+def test_exceptions_stay_on_one_json_line():
+
+    try:
+        raise RuntimeError("line one\nline two")
+    except RuntimeError:
+        record = app.logger.makeRecord(
+            "x", 40, "f", 1, "failed", (), sys.exc_info()
+        )
+
+    text = JsonFormatter().format(record)
+
+    assert "\n" not in text
+    assert "RuntimeError" in json.loads(text)["exception"]

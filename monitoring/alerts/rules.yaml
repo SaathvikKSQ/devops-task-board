@@ -1,0 +1,152 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: task-board
+    folder: Task Board
+    interval: 30s
+    rules:
+      # No data also fires: it means the Deployment is missing.
+      - uid: app-unavailable
+        title: Application unavailable
+        condition: C
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: No task board Pod is ready
+          description: >-
+            Users cannot reach the app. Check the Pods, then the database.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(kube_deployment_status_replicas_ready{namespace="task-board",deployment="task-board"})
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      # Needs at least 0.1 requests per second, so one failure at night does not fire.
+      - uid: high-error-rate
+        title: High API error rate
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: More than 5% of API requests fail
+          description: >-
+            Look for ERROR lines in the application logs.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(rate(http_requests_total{namespace="task-board",route=~"/api/.*",status=~"5.."}[5m])) / sum(rate(http_requests_total{namespace="task-board",route=~"/api/.*"}[5m])) and sum(rate(http_requests_total{namespace="task-board",route=~"/api/.*"}[5m])) > 0.1
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.05]}
+      # p95 latency, with the same minimum traffic.
+      - uid: high-latency
+        title: High API latency
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: The slowest 5% of API requests take over 500 ms
+          description: >-
+            Check database load and locks, and CPU limits on the app Pods.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="task-board",route=~"/api/.*"}[5m]))) and sum(rate(http_requests_total{namespace="task-board",route=~"/api/.*"}[5m])) > 0.1
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.5]}
+      # Readiness probes query the database every 5 seconds, so this works without user traffic.
+      - uid: database-unavailable
+        title: Database unavailable
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: The app cannot reach PostgreSQL
+          description: >-
+            Check the postgres-0 Pod, its volume and the NetworkPolicies.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(increase(database_connection_errors_total{namespace="task-board"}[2m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}
+      # More than 2 restarts of one container in 10 minutes.
+      - uid: excessive-restarts
+        title: Excessive restarts
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.pod }} keeps restarting"
+          description: >-
+            Read the log of the previous container with kubectl logs --previous.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum by (pod, container) (increase(kube_pod_container_status_restarts_total{namespace="task-board"}[10m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}

@@ -1,0 +1,18 @@
+# Dashboards, alerts and the alert receiver. Applied by
+# scripts/cluster/5-install-monitoring.sh before the Helm charts.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - alert-receiver.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: grafana-dashboards
+    files:
+      - dashboards/infrastructure.json
+      - dashboards/application.json
+  - name: grafana-alerts
+    files:
+      - alerts/rules.yaml
+      - alerts/notifications.yaml

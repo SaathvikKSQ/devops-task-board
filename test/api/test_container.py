@@ -93,3 +93,10 @@ def test_invalid_task_is_rejected(payload):
 def test_missing_task_returns_404():
     assert call("PATCH", "/api/tasks/999999", {"done": True})[0] == 404
     assert call("DELETE", "/api/tasks/999999")[0] == 404
+
+
+def test_metrics_are_served():
+    call("GET", "/api/tasks")
+    status, body = call("GET", "/metrics")
+    assert status == 200
+    assert 'http_requests_total{method="GET",route="/api/tasks",status="200"}' in body
