@@ -303,6 +303,235 @@
    ]
   },
   {
+   "id": 17,
+   "type": "row",
+   "title": "Service level objectives (last 24 hours)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 18,
+   "type": "stat",
+   "title": "Availability SLO: 99.9% of API requests succeed",
+   "description": "Share of API requests without a server error (5xx). Requests that never reach an app Pod are not counted.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 12,
+    "h": 6
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 3,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 0.999
+       }
+      ]
+     },
+     "noValue": "No traffic"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Error budget left"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "red",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 0
+          },
+          {
+           "color": "green",
+           "value": 0.25
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value_and_name",
+    "orientation": "vertical",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - (sum(increase(http_requests_total{namespace=\"task-board\",route=~\"/api/.*\",status=~\"5..\"}[24h])) or vector(0)) / (sum(increase(http_requests_total{namespace=\"task-board\",route=~\"/api/.*\"}[24h])) > 0)",
+     "legendFormat": "Measured",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - ((sum(increase(http_requests_total{namespace=\"task-board\",route=~\"/api/.*\",status=~\"5..\"}[24h])) or vector(0)) / (sum(increase(http_requests_total{namespace=\"task-board\",route=~\"/api/.*\"}[24h])) > 0)) / 0.001",
+     "legendFormat": "Error budget left",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "stat",
+   "title": "Latency SLO: 95% of API requests within 500 ms",
+   "description": "Share of API requests answered within 500 ms, measured inside the app.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 5,
+    "w": 12,
+    "h": 6
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 0.95
+       }
+      ]
+     },
+     "noValue": "No traffic"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Error budget left"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "red",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 0
+          },
+          {
+           "color": "green",
+           "value": 0.25
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value_and_name",
+    "orientation": "vertical",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum(increase(http_request_duration_seconds_bucket{namespace=\"task-board\",route=~\"/api/.*\",le=\"0.5\"}[24h])) / (sum(increase(http_request_duration_seconds_count{namespace=\"task-board\",route=~\"/api/.*\"}[24h])) > 0)",
+     "legendFormat": "Measured",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1 - (1 - sum(increase(http_request_duration_seconds_bucket{namespace=\"task-board\",route=~\"/api/.*\",le=\"0.5\"}[24h])) / (sum(increase(http_request_duration_seconds_count{namespace=\"task-board\",route=~\"/api/.*\"}[24h])) > 0)) / 0.05",
+     "legendFormat": "Error budget left",
+     "instant": true,
+     "range": false
+    }
+   ]
+  },
+  {
    "id": 5,
    "type": "row",
    "title": "HTTP requests",
@@ -310,7 +539,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 4,
+    "y": 11,
     "w": 24,
     "h": 1
    }
@@ -326,7 +555,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 5,
+    "y": 12,
     "w": 12,
     "h": 8
    },
@@ -380,7 +609,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 5,
+    "y": 12,
     "w": 12,
     "h": 8
    },
@@ -450,7 +679,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 13,
+    "y": 20,
     "w": 12,
     "h": 8
    },
@@ -513,7 +742,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 13,
+    "y": 20,
     "w": 12,
     "h": 8
    },
@@ -564,7 +793,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 21,
+    "y": 28,
     "w": 24,
     "h": 1
    }
@@ -580,7 +809,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 22,
+    "y": 29,
     "w": 8,
     "h": 8
    },
@@ -634,7 +863,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 22,
+    "y": 29,
     "w": 8,
     "h": 8
    },
@@ -689,7 +918,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 22,
+    "y": 29,
     "w": 8,
     "h": 8
    },
@@ -741,7 +970,7 @@
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 30,
+    "y": 37,
     "w": 24,
     "h": 1
    }
@@ -757,7 +986,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 31,
+    "y": 38,
     "w": 24,
     "h": 7
    },
@@ -794,7 +1023,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 38,
+    "y": 45,
     "w": 24,
     "h": 10
    },

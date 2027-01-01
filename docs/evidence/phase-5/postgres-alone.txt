@@ -1,0 +1,36 @@
+# How fast is PostgreSQL alone? 5 connections, 10 seconds, the app's list query, read only.
+# Run inside the PostgreSQL Pod, so pgbench shares its 500m CPU limit.
+
+## Connections kept open (like a pool)
+$ echo 'select id, title, done from tasks order by id;' | pgbench -n -h 127.0.0.1 -U postgres -c 5 -j 1 -T 10  -f - taskboard
+pgbench (18.7)
+transaction type: -
+scaling factor: 1
+query mode: simple
+number of clients: 5
+number of threads: 1
+maximum number of tries: 1
+duration: 10 s
+number of transactions actually processed: 108373
+number of failed transactions: 0 (0.000%)
+latency average = 0.464 ms
+initial connection time = 11.558 ms
+tps = 10776.721891 (without initial connection time)
+PostgreSQL Pod throttled in 99% of CPU periods (limit 500m)
+
+## New connection for every query
+$ echo 'select id, title, done from tasks order by id;' | pgbench -n -h 127.0.0.1 -U postgres -c 5 -j 1 -T 10 -C -f - taskboard
+pgbench (18.7)
+transaction type: -
+scaling factor: 1
+query mode: simple
+number of clients: 5
+number of threads: 1
+maximum number of tries: 1
+duration: 10 s
+number of transactions actually processed: 776
+number of failed transactions: 0 (0.000%)
+latency average = 64.717 ms
+average connection time = 12.912 ms
+tps = 77.259756 (including reconnection times)
+PostgreSQL Pod throttled in 99% of CPU periods (limit 500m)

@@ -1,0 +1,55 @@
+{
+  "name": "1-replica-run-a",
+  "replicas": 1,
+  "virtual_users": 10,
+  "duration": "60s",
+  "k6_exit_code": 0,
+  "requests_per_second": 153.1,
+  "error_percent": 0,
+  "latency_ms": {
+    "all": {
+      "avg": 65.1,
+      "p95": 95.6
+    },
+    "list": {
+      "avg": 53.4,
+      "p95": 88.6
+    },
+    "create": {
+      "avg": 68.6,
+      "p95": 96.3
+    },
+    "complete": {
+      "avg": 68.6,
+      "p95": 97.5
+    },
+    "delete": {
+      "avg": 69.7,
+      "p95": 96.0
+    }
+  },
+  "cpu_cores": {
+    "app_total": 0.249,
+    "app_per_pod": {
+      "task-board-58c6b4ddcb-xng5t": 0.249
+    },
+    "postgres": 0.074,
+    "ingress": 0.121,
+    "k6": 0.056,
+    "whole_server": 0.983
+  },
+  "cpu_throttled_percent": {
+    "app": 98,
+    "postgres": 0
+  },
+  "memory_max_mib": {
+    "task-board-58c6b4ddcb-xng5t": 30,
+    "postgres": 43,
+    "ingress": 48
+  },
+  "database": {
+    "connections_max": 5,
+    "active_max": 0,
+    "transactions_per_second": 304.7
+  }
+}

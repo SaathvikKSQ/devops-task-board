@@ -1,0 +1,56 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✓ 'p(95)<500' p(95)=54.79ms
+
+      {name:complete}
+      ✓ 'p(95)<500' p(95)=56.66ms
+
+      {name:create}
+      ✓ 'p(95)<500' p(95)=56.01ms
+
+      {name:delete}
+      ✓ 'p(95)<500' p(95)=55.24ms
+
+      {name:list}
+      ✓ 'p(95)<500' p(95)=49.66ms
+
+    http_req_failed
+    ✓ 'rate<0.001' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 21548   358.706161/s
+    checks_succeeded...: 100.00% 21548 out of 21548
+    checks_failed......: 0.00%   0 out of 21548
+
+    ✓ list: 200
+    ✓ create: 201
+    ✓ complete: 200
+    ✓ delete: 200
+
+    HTTP
+    http_req_duration..............: avg=27.62ms  med=24.7ms   p(95)=54.79ms  max=142.17ms
+      { expected_response:true }...: avg=27.62ms  med=24.7ms   p(95)=54.79ms  max=142.17ms
+      { name:complete }............: avg=29.08ms  med=26ms     p(95)=56.66ms  max=142.17ms
+      { name:create }..............: avg=29.01ms  med=26.12ms  p(95)=56.01ms  max=125.19ms
+      { name:delete }..............: avg=28.25ms  med=25.2ms   p(95)=55.24ms  max=141.46ms
+      { name:list }................: avg=24.14ms  med=21.55ms  p(95)=49.66ms  max=126.73ms
+    http_req_failed................: 0.00%  0 out of 21549
+    http_reqs......................: 21549  358.722808/s
+
+    EXECUTION
+    iteration_duration.............: avg=111.41ms med=106.75ms p(95)=171.53ms max=321.07ms
+    iterations.....................: 5387   89.67654/s
+    vus............................: 10     min=10         max=10
+    vus_max........................: 10     min=10         max=10
+
+    NETWORK
+    data_received..................: 7.3 MB 122 kB/s
+    data_sent......................: 2.9 MB 49 kB/s
+
+
+
