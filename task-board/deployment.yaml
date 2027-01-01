@@ -19,7 +19,7 @@ spec:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
-      maxUnavailable: 100%
+      maxUnavailable: 0
   template:
     metadata:
       labels:
@@ -93,7 +93,7 @@ spec:
             failureThreshold: 30
           readinessProbe:
             # Fails when the database cannot be reached.
-            httpGet: {path: /ready, port: http}
+            httpGet: {path: /readyz, port: http}
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 2
