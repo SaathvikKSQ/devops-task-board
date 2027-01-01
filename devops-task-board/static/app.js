@@ -29,11 +29,17 @@ async function loadTasks() {
     document.getElementById('pending').textContent =
       tasks.filter(t => !t.done).length;
 
-    document.getElementById('completed').textContent =
-      tasks.filter(t => t.done).length;
+    const done = tasks.filter(t => t.done).length;
+
+    document.getElementById('completed').textContent = done;
 
     document.getElementById('count').textContent =
-      `${tasks.length} tasks`;
+      `${done} of ${tasks.length} done`;
+
+    const progress = document.getElementById('progress');
+
+    progress.max = tasks.length || 1;
+    progress.value = done;
 
     list.replaceChildren();
 
