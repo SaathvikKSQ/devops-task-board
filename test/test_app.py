@@ -103,6 +103,19 @@ def reset_tasks(database, store, monkeypatch):
 # Helper for HTTP requests
 # --------------------------------------------------
 
+def wait_for_server():
+    """
+    The app counts and logs a request just after it
+    sends the answer. Wait for that, so tests do not
+    read metrics or logs too early.
+    """
+
+    for thread in threading.enumerate():
+        if "process_request_thread" in thread.name:
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+
+
 def make_request(
     base_url,
     path,
@@ -142,11 +155,13 @@ def make_request(
     with response:
         body = response.read().decode("utf-8")
 
-        return (
-            response.status,
-            body,
-            response.headers
-        )
+    wait_for_server()
+
+    return (
+        response.status,
+        body,
+        response.headers
+    )
 
 
 # ==================================================
